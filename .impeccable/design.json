@@ -1,0 +1,50 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-09-29T15:16:26.7835747Z",
+  "title": "Design System: PastiGare",
+  "extensions": {
+    "shadows": [],
+    "motion": [],
+    "breakpoints": [
+      {
+        "name": "intermediate-max",
+        "value": "950px"
+      },
+      {
+        "name": "mobile-max",
+        "value": "650px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Pulsante principale",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Azione operativa principale con focus visibile.",
+      "html": "<button class=\"ds-primary\">Salva bozza</button>",
+      "css": ".ds-primary { font: 600 14px/1.4 'Noto Sans', sans-serif; background: var(--accent, #974e30); color: #fff; border: 1px solid var(--accent, #974e30); border-radius: 7px; padding: 10px 18px; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .ds-primary:hover { background: #783c25; } .ds-primary:focus-visible { outline: 3px solid #c08423; outline-offset: 3px; } .ds-primary:disabled { opacity: .5; cursor: not-allowed; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Interfaccia operativa",
+    "overview": "Interfaccia semplice e ordinata per prenotazioni e gestione pasti. Logo my food fornito dal cliente, testata bianca con bordo giallo, Noto Sans locale, superfici neutre calde e azioni terracotta. Gerarchia testuale, gruppi di campi e separatori sottili guidano il lavoro senza decorazioni promozionali.",
+    "keyCharacteristics": [
+      "Leggibilità e ordine",
+      "Controlli nativi con etichette visibili",
+      "Stati testuali",
+      "Superfici piatte"
+    ],
+    "rules": [],
+    "dos": [
+      "Mantenere etichette italiane visibili e focus evidente.",
+      "Riutilizzare Noto Sans locale e la palette esistente.",
+      "Disporre le scelte pasto in una colonna a tutta larghezza fino a 650px.",
+      "Lasciare la barra di salvataggio nel flusso della pagina."
+    ],
+    "donts": [
+      "Non introdurre decorazioni promozionali, gradienti o animazioni decorative.",
+      "Non comunicare gli stati con il solo colore."
+    ]
+  }
+}

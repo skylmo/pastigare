@@ -1,0 +1,236 @@
+generator client {
+  provider = "prisma-client-js"
+}
+datasource db {
+  provider = "postgresql"
+  url = env("DATABASE_URL")
+}
+model User {
+  id String @id
+  name String
+  email String @unique
+  emailVerified Boolean @default(false)
+  image String?
+  role String @default("SOCIETY")
+  active Boolean @default(true)
+  societyId String? @unique
+  society Society? @relation(fields: [societyId], references: [id])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  sessions Session[]
+  accounts Account[]
+  activations Activation[]
+  managedEvents Event[] @relation("EventManager")
+  managedSocieties Society[] @relation("SocietyManager")
+}
+model Session {
+  id String @id
+  expiresAt DateTime
+  token String @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+model Account {
+  id String @id
+  accountId String
+  providerId String
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken String?
+  refreshToken String?
+  idToken String?
+  accessTokenExpiresAt DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope String?
+  password String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([providerId, accountId])
+}
+model Verification {
+  id String @id
+  identifier String
+  value String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([identifier])
+}
+model Activation {
+  id String @id @default(cuid())
+  digest String @unique
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  usedAt DateTime?
+}
+model Society {
+  managerId String?
+  manager User? @relation("SocietyManager", fields: [managerId], references: [id])
+  @@index([managerId])
+  legalName String @default("")
+  sdi String @default("")
+  pec String @default("")
+  vatNumber String @default("")
+  address String @default("")
+  phone String @default("")
+  invoiceRequested Boolean @default(false)
+  profileCompleted Boolean @default(false)
+  id String @id @default(cuid())
+  name String
+  contact String
+  email String
+  active Boolean @default(true)
+  user User?
+  bookings Booking[]
+  events EventSociety[]
+}
+model Event {
+  managerId String?
+  manager User? @relation("EventManager", fields: [managerId], references: [id])
+  @@index([managerId])
+  id String @id @default(cuid())
+  name String
+  description String @default("")
+  opensAt DateTime
+  closesAt DateTime
+  status String @default("DRAFT")
+  accountHolder String
+  iban String
+  instructions String @default("")
+  days EventDay[]
+  bookings Booking[]
+  societies EventSociety[]
+}
+model EventSociety {
+  eventId String
+  societyId String
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  society Society @relation(fields: [societyId], references: [id], onDelete: Cascade)
+  @@id([eventId, societyId])
+  @@index([societyId])
+}
+model EventDay {
+  id String @id @default(cuid())
+  eventId String
+  event Event @relation(fields: [eventId], references: [id])
+  date String
+  description String @default("")
+  price Int
+  locked Boolean @default(false)
+  categories MenuCategory[]
+  meals Meal[]
+  @@unique([eventId, date])
+}
+model MenuCategory {
+  id String @id @default(cuid())
+  dayId String
+  day EventDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+  name String
+  required Boolean @default(true)
+  position Int
+  options MenuOption[]
+}
+model MenuOption {
+  id String @id @default(cuid())
+  categoryId String
+  category MenuCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name String
+}
+model Booking {
+  invoiceRequested Boolean @default(false)
+  billingDetails String @default("{}")
+  paymentMethod String @default("TRANSFER")
+  ticketsReleased Boolean @default(false)
+  notificationSentAt DateTime?
+  id String @id @default(cuid())
+  code String @unique
+  eventId String
+  event Event @relation(fields: [eventId], references: [id])
+  societyId String
+  society Society @relation(fields: [societyId], references: [id])
+  status String @default("DRAFT")
+  total Int @default(0)
+  version Int @default(0)
+  nextParticipant Int @default(1)
+  draftKey String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  participants Participant[]
+  meals Meal[]
+  payments PaymentConfirmation[]
+  @@index([eventId, societyId])
+}
+model Participant {
+  id String @id @default(cuid())
+  bookingId String
+  booking Booking @relation(fields: [bookingId], references: [id])
+  number Int
+  name String @default("")
+  meals Meal[]
+  @@unique([bookingId, number])
+}
+model Meal {
+  notes String @default("")
+  id String @id @default(cuid())
+  bookingId String
+  booking Booking @relation(fields: [bookingId], references: [id])
+  participantId String
+  participant Participant @relation(fields: [participantId], references: [id])
+  dayId String
+  day EventDay @relation(fields: [dayId], references: [id])
+  price Int
+  choices MealChoice[]
+  tickets Ticket[]
+  collectedAt DateTime?
+  collectedBy String?
+  @@unique([participantId, dayId])
+  @@index([bookingId, dayId])
+}
+model MealChoice {
+  id String @id @default(cuid())
+  mealId String
+  meal Meal @relation(fields: [mealId], references: [id], onDelete: Cascade)
+  categoryId String
+  optionId String
+  categoryName String
+  optionName String
+  @@unique([mealId, categoryId])
+}
+model PaymentConfirmation {
+  id String @id @default(cuid())
+  bookingId String
+  booking Booking @relation(fields: [bookingId], references: [id])
+  activeKey String? @unique
+  amount Int
+  bankDate String
+  reference String @default("")
+  notes String @default("")
+  confirmedBy String
+  confirmedAt DateTime @default(now())
+  revokedAt DateTime?
+  reason String?
+}
+model Ticket {
+  id String @id @default(cuid())
+  mealId String?
+  meal Meal? @relation(fields: [mealId], references: [id], onDelete: SetNull)
+  code String @unique
+  activeKey String? @unique
+  issuedAt DateTime @default(now())
+  revokedAt DateTime?
+}
+model AuditLog {
+  id String @id @default(cuid())
+  actorId String
+  actorName String
+  action String
+  entityId String
+  details String
+  createdAt DateTime @default(now())
+  @@index([entityId, createdAt])
+}

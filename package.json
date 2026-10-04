@@ -1,0 +1,50 @@
+{
+  "name": "pastigare",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --hostname 127.0.0.1",
+    "build": "prisma generate && next build",
+    "package:release": "node scripts/package-release.mjs",
+    "start": "next start --hostname 127.0.0.1",
+    "db:migrate": "prisma migrate deploy",
+    "db:generate": "prisma generate",
+    "admin": "tsx scripts/admin.ts",
+    "demo": "tsx scripts/demo.ts",
+    "test": "tsx --test --test-concurrency=1 tests/domain.test.ts",
+    "test:e2e": "playwright test",
+    "test:clean": "node scripts/test-clean.mjs",
+    "typecheck": "tsc --noEmit",
+    "format": "prettier --write src scripts tests next.config.ts playwright.config.ts",
+    "test:backup": "python tests/backup_test.py",
+    "db:bootstrap": "tsx scripts/db-bootstrap.ts",
+    "db:import-sqlite": "tsx scripts/import-sqlite.ts"
+  },
+  "dependencies": {
+    "@fontsource/noto-sans": "^5.3.0",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@prisma/client": "6.19.0",
+    "@types/nodemailer": "^8.0.2",
+    "better-auth": "^1.3.34",
+    "dotenv": "^17.2.3",
+    "next": "^16.0.0",
+    "nodemailer": "^10.0.12",
+    "pdf-lib": "^1.17.1",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "zod": "^4.1.12"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@types/node": "^24.10.0",
+    "@types/react": "^19.2.2",
+    "@types/react-dom": "^19.2.2",
+    "prettier": "^3.9.9",
+    "prisma": "6.19.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}

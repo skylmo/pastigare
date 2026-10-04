@@ -1,0 +1,2 @@
+# Crontab dell'utente pastigare. Conserva gli ultimi 14 backup riusciti.
+15 3 * * * /usr/bin/python3 /srv/pastigare/backup.py >> /srv/pastigare/backup.log 2>&1

@@ -1,0 +1,160 @@
+import { test, expect } from "@playwright/test";
+import { mkdirSync } from "node:fs";
+
+test("database pulito: società → evento pubblicato → menu → partecipanti anche senza randomUUID → disabilitazione", async ({
+  browser,
+}) => {
+  mkdirSync("artifacts/screenshots", { recursive: true });
+  const admin = await browser.newContext();
+  const society = await browser.newContext();
+  // Reproduce the exact missing API on a non-local HTTP origin.
+  await society.addInitScript(() =>
+    Object.defineProperty(crypto, "randomUUID", {
+      value: undefined,
+      configurable: true,
+    }),
+  );
+  const a = await admin.newPage(),
+    s = await society.newPage();
+  const errors: string[] = [];
+  s.on("pageerror", (e) => errors.push(e.message));
+  await a.goto("/login");
+  await a.getByLabel("Email", { exact: true }).fill("admin@example.test");
+  await a.getByLabel("Password", { exact: true }).fill("Test-PastiGare-2026!");
+  await a.getByRole("button", { name: "Accedi", exact: true }).click();
+  await expect(a).toHaveURL(/\/admin$/);
+  await a.goto("/admin/settings");
+  await expect(
+    a.getByRole("button", { name: "Crea evento pubblicato" }),
+  ).toBeEnabled();
+  await a
+    .locator(".section-tabs")
+    .getByRole("link", { name: "Società e accessi", exact: true })
+    .click();
+  await a.getByLabel("Società", { exact: true }).fill("Società collaudo");
+  await a.getByLabel("Referente", { exact: true }).fill("Referente collaudo");
+  await a
+    .getByLabel("Email di accesso", { exact: true })
+    .fill("societa@example.test");
+  await a.getByLabel("Password", { exact: true }).fill("Test-PastiGare-2026!");
+  await a.getByRole("button", { name: "Crea società", exact: true }).click();
+  await expect(
+    a.getByRole("cell").filter({ hasText: "Società collaudo" }),
+  ).toBeVisible();
+  await a.getByRole("link", { name: "Eventi e menu", exact: true }).click();
+  await a
+    .getByLabel("Nome evento", { exact: true })
+    .fill("Manifestazione da zero");
+  await a
+    .getByRole("combobox", { name: "Gestore assegnato", exact: true })
+    .selectOption("clean-manager");
+  const tomorrow = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
+  await a
+    .getByLabel("Scadenza prenotazioni (ora italiana)", { exact: true })
+    .fill(tomorrow + "T23:00");
+  await a.getByLabel("Società collaudo", { exact: true }).check();
+  await a
+    .getByLabel("Intestatario conto", { exact: true })
+    .fill("Conto di collaudo");
+  await a
+    .getByLabel("IBAN", { exact: true })
+    .fill("IT00X0000000000000000000000");
+  await expect(a.getByText(/Motivazione/)).toHaveCount(0);
+  await a.getByRole("button", { name: "Crea evento pubblicato" }).click();
+  await expect(a).toHaveURL(/event=/);
+  const eventUrl = a.url();
+  await expect(
+    a.getByText(/Evento pubblicato · 1 società associata/),
+  ).toBeVisible();
+  await expect(
+    a.getByRole("link", { name: "Modifica evento", exact: true }),
+  ).toBeVisible();
+  await s.goto("/login");
+  await s.getByLabel("Email", { exact: true }).fill("societa@example.test");
+  await s.getByLabel("Password", { exact: true }).fill("Test-PastiGare-2026!");
+  await s.getByRole("button", { name: "Accedi", exact: true }).click();
+  await s.getByLabel("Telefono referente").fill("0123456789");
+  await s.getByRole("button", { name: "Salva dati e continua" }).click();
+  await expect(
+    s.getByText("Menu in preparazione", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    s.getByRole("button", { name: "Crea prenotazione" }),
+  ).toHaveCount(0);
+  await a.getByLabel("Data", { exact: true }).fill(tomorrow);
+  await a.getByLabel("Prezzo del pasto (€)", { exact: true }).fill("12");
+  for (const [course, dish] of [
+    ["Primo", "Lasagne"],
+    ["Secondo", "Pollo"],
+    ["Contorno", "Patate"],
+    ["Dolce", "Crostata"],
+  ])
+    await a.getByLabel(`${course} · piatto 1`, { exact: true }).fill(dish);
+  await a.getByRole("button", { name: "Salva giornata e menu" }).click();
+  await expect(a.getByText("1 giornata", { exact: true })).toBeVisible();
+  await s.reload();
+  await s.getByRole("button", { name: "Crea prenotazione" }).click();
+  await expect(s).toHaveURL(/bookings\//);
+  await s.getByRole("button", { name: "Aggiungi partecipante" }).click();
+  await s.getByLabel("Nome atleta 1", { exact: true }).fill("Giulia Bianchi");
+  await s.getByRole("button", { name: "Duplica scelte" }).click();
+  await s.getByLabel("Nome atleta 2", { exact: true }).fill("Marco Rossi");
+  await s.getByRole("button", { name: "Salva bozza" }).click();
+  await expect(
+    s.getByText("Modifiche non salvate", { exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    s.getByRole("button", { name: "Invia prenotazione" }),
+  ).toBeEnabled();
+  await s.reload();
+  await expect(s.getByLabel("Nome atleta 1", { exact: true })).toHaveValue(
+    "Giulia Bianchi",
+  );
+  await expect(s.getByLabel("Nome atleta 2", { exact: true })).toHaveValue(
+    "Marco Rossi",
+  );
+  await s.setViewportSize({ width: 390, height: 844 });
+  await s.screenshot({
+    path: "artifacts/screenshots/clean-participants-mobile.png",
+    fullPage: true,
+  });
+  await a.goto(eventUrl);
+  await a.getByRole("link", { name: "Modifica evento", exact: true }).click();
+  await expect(
+    a.getByRole("combobox", { name: "Disponibilità", exact: true }),
+  ).toBeVisible();
+  await a.screenshot({
+    path: "artifacts/screenshots/event-edit-desktop.png",
+    fullPage: true,
+  });
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.screenshot({
+    path: "artifacts/screenshots/event-edit-mobile.png",
+    fullPage: true,
+  });
+  await a
+    .getByRole("combobox", { name: "Disponibilità", exact: true })
+    .selectOption("CLOSED");
+  await a.getByRole("button", { name: "Salva evento", exact: true }).click();
+  await expect(a.getByText(/Evento disabilitato ·/)).toBeVisible();
+  await s.reload();
+  await expect(s.getByText(/Le prenotazioni sono disabilitate/)).toBeVisible();
+  await expect(
+    s.getByRole("button", { name: "Aggiungi partecipante" }),
+  ).toHaveCount(0);
+  await a.getByRole("link", { name: "Modifica evento", exact: true }).click();
+  await a
+    .getByRole("combobox", { name: "Disponibilità", exact: true })
+    .selectOption("PUBLISHED");
+  await a.getByRole("button", { name: "Salva evento", exact: true }).click();
+  await expect(a.getByText(/Evento pubblicato ·/)).toBeVisible();
+  await s.reload();
+  s.on("dialog", (d) => d.accept());
+  await s.getByRole("button", { name: "Invia prenotazione" }).click();
+  await expect(
+    s.getByRole("heading", { name: "Bonifico", exact: true }),
+  ).toBeVisible();
+  expect(errors).toEqual([]);
+  await admin.close();
+  await society.close();
+});
