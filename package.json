@@ -11,14 +11,15 @@
     "db:generate": "prisma generate",
     "admin": "tsx scripts/admin.ts",
     "demo": "tsx scripts/demo.ts",
-    "test": "tsx --test --test-concurrency=1 tests/domain.test.ts",
+    "test": "tsx --test --test-concurrency=1 tests/domain.test.ts tests/mail-logo.test.ts",
     "test:e2e": "playwright test",
     "test:clean": "node scripts/test-clean.mjs",
     "typecheck": "tsc --noEmit",
     "format": "prettier --write src scripts tests next.config.ts playwright.config.ts",
     "test:backup": "python tests/backup_test.py",
     "db:bootstrap": "tsx scripts/db-bootstrap.ts",
-    "db:import-sqlite": "tsx scripts/import-sqlite.ts"
+    "db:import-sqlite": "tsx scripts/import-sqlite.ts",
+    "demo:reset": "tsx scripts/demo-reset.ts"
   },
   "dependencies": {
     "@fontsource/noto-sans": "^5.3.0",
@@ -32,6 +33,7 @@
     "pdf-lib": "^1.17.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "sharp": "0.35.4",
     "zod": "^4.1.12"
   },
   "devDependencies": {
@@ -39,6 +41,7 @@
     "@types/node": "^24.10.0",
     "@types/react": "^19.2.2",
     "@types/react-dom": "^19.2.2",
+    "archiver": "^8.0.0",
     "prettier": "^3.9.9",
     "prisma": "6.19.0",
     "tsx": "^4.20.6",

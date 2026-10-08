@@ -6,13 +6,22 @@ import { ActionForm, Hidden } from "@/components/forms";
 import { PasswordField } from "@/components/password-field";
 import { managerAction } from "@/app/actions";
 
-export default async function Managers() {
+export default async function Managers({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string>>;
+}) {
   await adminUser();
+  const p = await searchParams,
+    q = (p.q || "").trim().slice(0, 120).toLocaleLowerCase("it");
   const managers = await db.user.findMany({
     where: { role: "MANAGER" },
     orderBy: { name: "asc" },
     include: { managedEvents: true },
   });
+  const filtered = managers.filter(
+    (m) => !q || `${m.name} ${m.email}`.toLocaleLowerCase("it").includes(q),
+  );
   return (
     <Shell>
       <h1>Gestori</h1>
@@ -41,6 +50,26 @@ export default async function Managers() {
           </div>
         </ActionForm>
       </details>
+      <form className="toolbar event-picker">
+        <label>
+          Cerca gestore
+          <input
+            name="q"
+            type="search"
+            defaultValue={p.q || ""}
+            maxLength={120}
+            placeholder="Nome o email"
+          />
+        </label>
+        <button className="secondary">Cerca</button>
+        {q && <Link href="/admin/managers">Ripristina ricerca</Link>}
+      </form>
+      {q && !filtered.length && (
+        <p className="empty">
+          Nessun gestore corrisponde alla ricerca. Modifica nome o email oppure
+          ripristina l’elenco.
+        </p>
+      )}
       {managers.length === 0 ? (
         <p className="empty">
           Nessun gestore. Crea il primo accesso per assegnare un evento.
@@ -56,8 +85,8 @@ export default async function Managers() {
               </tr>
             </thead>
             <tbody>
-              {managers.map((manager) => (
-                <tr key={manager.id}>
+              {filtered.map((manager) => (
+                <tr key={manager.id} id={`gestore-${manager.id}`}>
                   <td>
                     <strong>{manager.name}</strong>
                     <br />

@@ -7,6 +7,7 @@ import tempfile
 import uuid
 
 root = pathlib.Path(__file__).resolve().parents[1]
+(root / 'artifacts').mkdir(exist_ok=True)
 spec = importlib.util.spec_from_file_location('backup', root / 'deploy/backup.py')
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)

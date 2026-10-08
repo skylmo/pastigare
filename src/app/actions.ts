@@ -9,7 +9,12 @@ import { limit } from "@/lib/limits";
 import { Prisma } from "@prisma/client";
 import { ZodError } from "zod";
 import { redirect } from "next/navigation";
-export type ActionResult = { ok: boolean; message: string; url?: string };
+export type ActionResult = {
+  ok: boolean;
+  message: string;
+  warning?: boolean;
+  url?: string;
+};
 async function result(
   fn: () => Promise<string | void>,
   navigate = false,
@@ -159,18 +164,68 @@ export async function operationAction(_: ActionResult, f: FormData) {
   }, true);
 }
 export async function societyAction(_: ActionResult, f: FormData) {
-  return result(async () => {
+  let delivery: { ok: boolean; message: string } | undefined;
+  const op = String(f.get("op"));
+  const saved = await result(async () => {
     const a = await staffUser();
     switch (String(f.get("op"))) {
-      case "create":
-        await settings.createSociety(
+      case "create": {
+        limit("email:" + a.id, 10);
+        const user = await settings.createSociety(
           a,
           String(f.get("name")),
           String(f.get("contact")),
           String(f.get("email")),
-          String(f.get("password")),
+          String(f.get("password") || "") || undefined,
         );
+        const { sendSocietyAccessMail } = await import("@/lib/mail");
+        try {
+          delivery = await sendSocietyAccessMail(a, user.id);
+        } catch (error) {
+          const { logMailError } = await import("@/lib/mail");
+          const logId = await logMailError(
+            {
+              actorId: a.id,
+              kind: "ACCESS",
+              entityId: user.societyId!,
+              recipient: user.email,
+            },
+            error,
+          );
+          delivery = {
+            ok: false,
+            message: `Email di accesso non inviata. Consulta il Registro invii email (riferimento ${logId}) e usa Invia link password dalla società creata.`,
+          };
+        }
         break;
+      }
+      case "access": {
+        limit("email:" + a.id, 10);
+        const { sendSocietyAccessMail } = await import("@/lib/mail");
+        try {
+          delivery = await sendSocietyAccessMail(a, String(f.get("userId")));
+        } catch (error) {
+          if (error instanceof domain.RuleError) throw error;
+          const { logMailError } = await import("@/lib/mail");
+          const user = await (
+            await import("@/lib/db")
+          ).db.user.findUnique({ where: { id: String(f.get("userId")) } });
+          const logId = await logMailError(
+            {
+              actorId: a.id,
+              kind: "ACCESS",
+              entityId: user?.societyId || "",
+              recipient: user?.email || "",
+            },
+            error,
+          );
+          delivery = {
+            ok: false,
+            message: `Email di accesso non inviata. Consulta il Registro invii email (riferimento ${logId}).`,
+          };
+        }
+        break;
+      }
       case "password":
         await settings.resetSocietyPassword(
           a,
@@ -192,12 +247,32 @@ export async function societyAction(_: ActionResult, f: FormData) {
           String(f.get("managerId") || ""),
         );
         break;
+      default:
+        throw new Error("Operazione non valida.");
     }
+  });
+  if (!saved.ok || !delivery) return saved;
+  return {
+    ok: op === "create" || delivery.ok,
+    warning: op === "create" && !delivery.ok,
+    message: (op === "create" ? "Società creata. " : "") + delivery.message,
+  };
+}
+export async function eventLogoAction(_: ActionResult, f: FormData) {
+  return result(async () => {
+    const { saveEventLogo } = await import("@/lib/event-logo");
+    const file = f.get("logo");
+    await saveEventLogo(
+      await staffUser(),
+      String(f.get("eventId")),
+      file instanceof File ? file : null,
+      f.get("remove") === "true",
+    );
   });
 }
 export async function eventAction(_: ActionResult, f: FormData) {
   return result(async () => {
-    const a = await staffUser();
+    const a = await adminUser();
     const entries = Object.fromEntries(f);
     if (!entries.id) delete entries.id;
     if (a.role !== "ADMIN") delete entries.managerId;
@@ -205,10 +280,30 @@ export async function eventAction(_: ActionResult, f: FormData) {
       ...entries,
       societyIds: f.getAll("societyIds").map(String),
     });
-    return "/admin/settings?event=" + event.id;
+    const back = String(f.get("return") || "");
+    return (
+      "/admin/settings?event=" +
+      event.id +
+      "&saved=1" +
+      (back.startsWith("/admin?") || back.startsWith("/admin/events?")
+        ? "&return=" + encodeURIComponent(back)
+        : "")
+    );
   }, true);
 }
-
+export async function eventBankAction(_: ActionResult, f: FormData) {
+  return result(async () => {
+    await settings.saveEventBank(await staffUser(), Object.fromEntries(f));
+  });
+}
+export async function eventSocietiesAction(_: ActionResult, f: FormData) {
+  return result(async () => {
+    await settings.associateSocieties(await staffUser(), {
+      eventId: String(f.get("eventId") || ""),
+      societyIds: f.getAll("societyIds").map(String),
+    });
+  });
+}
 export async function managerAction(_: ActionResult, f: FormData) {
   return result(async () => {
     const a = await adminUser();
@@ -233,7 +328,6 @@ export async function dayAction(input: unknown) {
     await settings.saveDay(await staffUser(), input);
   });
 }
-
 export async function profileAction(_: ActionResult, f: FormData) {
   return result(async () => {
     const { saveProfile } = await import("@/lib/profile");
@@ -241,7 +335,6 @@ export async function profileAction(_: ActionResult, f: FormData) {
     return "/";
   }, true);
 }
-
 export async function emailAction(
   _: ActionResult,
   f: FormData,
@@ -253,40 +346,22 @@ export async function emailAction(
     const message = await sendBookingMail(a, String(f.get("id")));
     revalidatePath("/", "layout");
     return { ok: message.startsWith("Email e tagliandi inviati"), message };
-  } catch {
+  } catch (error) {
+    if (error instanceof domain.RuleError)
+      return { ok: false, message: error.message };
+    const { logMailError } = await import("@/lib/mail");
+    const logId = await logMailError(
+      {
+        actorId: a.id,
+        kind: "TICKETS",
+        entityId: String(f.get("id")),
+        recipient: "",
+      },
+      error,
+    );
     return {
       ok: false,
-      message: "Invio non disponibile. Ricarica la prenotazione e riprova.",
+      message: `Invio non disponibile. Consulta il Registro invii email (riferimento ${logId}).`,
     };
   }
-}
-
-export async function registerAction(_: ActionResult, f: FormData) {
-  return result(async () => {
-    const h = await headers();
-    limit("register:" + (h.get("x-real-ip") || "local"), 3);
-    const email = String(f.get("email") || "")
-      .trim()
-      .toLowerCase();
-    const password = String(f.get("password") || "");
-    const { registerSociety } = await import("@/lib/registration");
-    try {
-      await registerSociety({ email, password });
-    } catch (error) {
-      if (
-        error instanceof Prisma.PrismaClientKnownRequestError &&
-        error.code === "P2002"
-      )
-        throw new domain.RuleError(
-          "Non è possibile creare un account con questa email. Se hai già un account, accedi oppure contatta il gestore.",
-        );
-      throw error;
-    }
-    try {
-      await auth.api.signInEmail({ body: { email, password }, headers: h });
-    } catch {
-      return "/login?registered=1";
-    }
-    return "/profile";
-  }, true);
 }

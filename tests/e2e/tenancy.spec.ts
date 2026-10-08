@@ -142,12 +142,45 @@ test("admin crea e assegna eventi; gestori vedono solo il proprio lavoro", async
     manager.getByRole("cell").filter({ hasText: `Società A ${suffix}` }),
   ).toBeVisible();
   await manager.goto(eventUrls[0] + "&edit=1");
+  await expect(manager.getByLabel("Nome evento")).toHaveCount(0);
+  await expect(
+    manager.getByLabel("Scadenza prenotazioni (ora italiana)"),
+  ).toHaveCount(0);
+  await expect(manager.getByLabel("Intestatario conto")).toBeVisible();
+  await expect(
+    manager.getByRole("link", { name: "Modifica evento", exact: true }),
+  ).toHaveCount(0);
   await manager.getByLabel(`Società A ${suffix}`, { exact: true }).check();
   await manager
-    .getByRole("button", { name: "Salva evento", exact: true })
+    .getByRole("button", { name: "Salva società associate", exact: true })
     .click();
   await expect(manager).toHaveURL(/event=/);
   await expect(manager.getByText(/1 società associata/)).toBeVisible();
+  await manager.getByLabel("Intestatario conto").fill("Associazione prova");
+  await manager
+    .getByLabel("IBAN", { exact: true })
+    .fill("IT00X0000000000000000000000");
+  await manager
+    .getByLabel("Istruzioni pagamento")
+    .fill("Indicare il codice ordine");
+  await manager
+    .getByRole("button", { name: "Salva dati bonifico", exact: true })
+    .click();
+  await expect(
+    manager
+      .locator("form")
+      .filter({
+        has: manager.getByRole("button", {
+          name: "Salva dati bonifico",
+          exact: true,
+        }),
+      })
+      .getByRole("status"),
+  ).toContainText("Operazione completata");
+  await manager.reload();
+  await expect(manager.getByLabel("Intestatario conto")).toHaveValue(
+    "Associazione prova",
+  );
   await manager.screenshot({
     path: "artifacts/screenshots/manager-settings-desktop.png",
     fullPage: true,

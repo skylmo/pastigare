@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { Brand } from "@/components/brand";
 import { ActionForm } from "@/components/forms";
 import { loginAction } from "@/app/actions";
 export default async function Login({
@@ -9,13 +9,8 @@ export default async function Login({
   const p = await searchParams;
   return (
     <main className="auth">
-      <img className="login-logo" src="/my-food-logo.png" alt="my food" />
-      <h1>Accedi alle prenotazioni</h1>
-      {p.registered && (
-        <p className="success">
-          Account creato. Accedi per completare il profilo.
-        </p>
-      )}
+      <Brand />
+      <h1>Accedi a My Food</h1>
       {p.activated && (
         <p className="success">Password impostata. Accedi con la tua email.</p>
       )}
@@ -43,9 +38,7 @@ export default async function Login({
       <p className="help">
         Se hai dimenticato la password, chiedi al gestore di reimpostarla.
       </p>
-      <p>
-        Non hai un account? <Link href="/register">Iscriviti</Link>
-      </p>
+      <p>Per ottenere un account, contatta il gestore.</p>
     </main>
   );
 }

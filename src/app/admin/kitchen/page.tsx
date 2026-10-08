@@ -1,3 +1,4 @@
+import { staffContext } from "@/lib/staff-context";
 import { staffUser } from "@/lib/session";
 import { report } from "@/lib/reports";
 import { Shell } from "@/components/shell";
@@ -9,11 +10,11 @@ export default async function Kitchen({
   searchParams: Promise<Record<string, string>>;
 }) {
   const a = await staffUser(),
-    p = await searchParams,
+    { values: p, event } = await staffContext(a, await searchParams),
     r = await report(a, p.event, p.day, p.society);
   const query = new URLSearchParams(p).toString();
   return (
-    <Shell>
+    <Shell eventId={event?.id} returnTo={p.return}>
       <h1>Cucina</h1>
       <Filters values={p} />
       <div className="summary">
@@ -50,7 +51,8 @@ export default async function Kitchen({
       </div>
       {!p.day && (
         <p className="help">
-          Seleziona una giornata per stampare l’elenco con i codici di verifica.
+          Seleziona una giornata per stampare l’elenco con i codici di
+          verifica.
         </p>
       )}
       <div className="table-wrap">

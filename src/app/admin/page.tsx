@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { EventOverview } from "@/components/event-overview";
+import { staffContext } from "@/lib/staff-context";
 import { eventScope, societyScope } from "@/lib/domain";
 import { staffUser } from "@/lib/session";
 import { report } from "@/lib/reports";
@@ -13,8 +15,20 @@ export default async function Admin({
   searchParams: Promise<Record<string, string>>;
 }) {
   const a = await staffUser(),
-    p = await searchParams,
-    r = await report(a, p.event, p.day, p.society);
+    raw = await searchParams;
+  if (a.role === "ADMIN" && !raw.event) return <EventOverview values={raw} />;
+  const { values: p, event, events: assigned } = await staffContext(a, raw);
+  if (!assigned.length)
+    return (
+      <Shell>
+        <h1>Eventi assegnati</h1>
+        <p className="empty">
+          Nessun evento assegnato. L’amministrazione deve assegnarti un evento
+          per iniziare.
+        </p>
+      </Shell>
+    );
+  const r = await report(a, p.event, p.day, p.society);
   const [events, societies] = await Promise.all([
     db.event.findMany({
       where: { ...eventScope(a), days: { some: {} } },
@@ -33,8 +47,18 @@ export default async function Admin({
       .filter((b) => b.status === "PAID")
       .reduce((n, b) => n + b.total, 0);
   return (
-    <Shell>
+    <Shell eventId={event?.id} returnTo={p.return}>
       <h1>Ordini e pagamenti</h1>
+      {event && (!event.days.length || !event.societies.length) && (
+        <p className="notice">
+          Preparazione evento: {!event.days.length ? "menu da completare" : ""}
+          {!event.days.length && !event.societies.length ? " · " : ""}
+          {!event.societies.length ? "società da associare" : ""}.{" "}
+          <Link href={`/admin/settings?event=${event.id}`}>
+            Completa la configurazione
+          </Link>
+        </p>
+      )}
       <Filters values={p} />
       <div className="summary">
         <span>{r.kitchen.length} pasti prenotati</span>
@@ -66,7 +90,19 @@ export default async function Admin({
             {r.bookings.map((b) => (
               <tr key={b.id}>
                 <td>
-                  <Link href={"/bookings/" + b.id}>{b.society.name}</Link>
+                  <Link
+                    href={
+                      "/bookings/" +
+                      b.id +
+                      "?" +
+                      new URLSearchParams({
+                        back: "/admin?" + new URLSearchParams(p),
+                        ...(p.day ? { day: p.day } : {}),
+                      })
+                    }
+                  >
+                    {b.society.name}
+                  </Link>
                   <br />
                   <small>
                     {b.event.name} · {b.code}
@@ -92,6 +128,7 @@ export default async function Admin({
       <details className="panel">
         <summary>Inserisci per una società</summary>
         <NewBooking
+          currentEvent={event?.id}
           events={events.map((e) => ({
             id: e.id,
             name: e.name,

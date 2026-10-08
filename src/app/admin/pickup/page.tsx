@@ -1,3 +1,4 @@
+import { staffContext } from "@/lib/staff-context";
 import { eventScope, societyScope } from "@/lib/domain";
 import { staffUser } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -12,18 +13,26 @@ export default async function Pickup({
   searchParams: Promise<Record<string, string>>;
 }) {
   const a = await staffUser(),
-    p = await searchParams;
+    { values: p, event } = await staffContext(a, await searchParams);
   limit("search:" + a.id, 120);
   const [days, societies] = await Promise.all([
     db.eventDay.findMany({
-      where: { event: eventScope(a) },
+      where: { event: eventScope(a), ...(p.event ? { eventId: p.event } : {}) },
       include: { event: true },
       orderBy: { date: "desc" },
     }),
-    db.society.findMany({ where: societyScope(a), orderBy: { name: "asc" } }),
+    db.society.findMany({
+      where: {
+        ...societyScope(a),
+        ...(p.event ? { events: { some: { eventId: p.event } } } : {}),
+      },
+      orderBy: { name: "asc" },
+    }),
   ]);
   const dayId =
-    p.day || days.find((d) => d.date === todayRome())?.id || days[0]?.id;
+    days.find((d) => d.id === p.day)?.id ||
+    days.find((d) => d.date === todayRome())?.id ||
+    days[0]?.id;
   const q = (p.q || "").trim().slice(0, 120);
   const rows = dayId
     ? await db.meal.findMany({
@@ -63,14 +72,19 @@ export default async function Pickup({
   const collected = rows.filter((m) => m.collectedAt).length;
   const codeHint = q
     ? await db.ticket.findFirst({
-        where: { code: q.toUpperCase() },
+        where: {
+          code: q.toUpperCase(),
+          meal: { booking: { event: eventScope(a) } },
+        },
         include: { meal: { include: { day: true } } },
       })
     : null;
   return (
-    <Shell>
+    <Shell eventId={event?.id} returnTo={p.return}>
       <h1>Ritiri</h1>
       <form className="toolbar filters">
+        {p.event && <Hidden name="event" value={p.event} />}
+        {p.return && <Hidden name="return" value={p.return} />}
         <label>
           Giornata
           <select name="day" defaultValue={dayId}>

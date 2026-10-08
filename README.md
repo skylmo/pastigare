@@ -7,12 +7,12 @@ Prenotazioni pasti per società sportive, con PostgreSQL, tagliandi PDF, cucina 
 | Ruolo | Compiti |
 | --- | --- |
 | Admin (`ADMIN`) | Crea gli accessi dei gestori, li attiva/disattiva, reimposta le password, crea e assegna gli eventi. Può intervenire su tutti gli eventi, società, menu, ordini, incassi e ritiri per fornire supporto. |
-| Gestore (`MANAGER`) | Completa gli eventi assegnati: società partecipanti, giornate, menu, prezzi, dati per il bonifico, scadenza e disponibilità. Gestisce ordini, pagamenti ricevuti, tagliandi, cucina, esportazioni e ritiri dei propri eventi. |
+| Gestore (`MANAGER`) | Configura giornate, menu e prezzi, associa le società e inserisce i dati per il bonifico dei propri eventi. Gestisce ordini, pagamenti ricevuti, tagliandi, cucina, esportazioni e ritiri. Nome, descrizione, scadenza, stato e assegnazione dell’evento sono riservati all’admin. |
 | Società (`SOCIETY`) | Completa il profilo, prenota negli eventi associati, consulta i propri ordini e scarica i tagliandi autorizzati. |
 
 I controlli sugli eventi si applicano anche alle azioni del server, agli URL diretti, ai PDF, ai CSV e ai codici di ritiro. Riassegnare un evento toglie al precedente gestore l’accesso a ordini, menu, incassi e ritiri di quell’evento. Disattivare un gestore chiude le sue sessioni; l’admin mantiene l’accesso agli eventi per supporto e riassegnazione.
 
-Le società create da un gestore appartengono alla sua gestione. Un gestore vede anche le società associate ai propri eventi. Le società iscritte autonomamente sono inizialmente amministrate dall’admin, che può associarle a un evento e assegnarne la gestione da **Società e accessi → Assegna gestione società**. Per account condivisi con eventi di altri gestori, password e disattivazione restano riservate all’admin, perché modificano l’accesso a tutti gli eventi della società.
+Le società create da un gestore appartengono alla sua gestione. Un gestore vede anche le società associate ai propri eventi. Gli accessi vengono creati dallo staff: iscrizione autonoma disabilitata. Alla creazione della società viene inviata un’email con un link monouso, valido 24 ore, per scegliere la password. In **Società e accessi → Invia link password** è possibile reinviarlo; il nuovo link sostituisce il precedente. La password esistente resta valida fino all’utilizzo del link. Per account condivisi con eventi di altri gestori, password e disattivazione restano riservate all’admin.
 
 ## Sviluppo locale
 
@@ -32,12 +32,14 @@ In PowerShell copiare il file con `Copy-Item .env.example .env`. L’esempio di 
 
 Aprire [http://localhost:3000](http://localhost:3000). Il comando `admin` stampa un link monouso di 24 ore per impostare la password dell’admin. Può rigenerarlo per un admin esistente, senza trasformare un gestore o una società in admin.
 
+La lunghezza minima delle password è 8 caratteri per admin, gestori, società, attivazione e demo; il limite massimo degli account è 128 caratteri.
+
 | Variabile | Uso |
 | --- | --- |
 | `DATABASE_URL` | URL PostgreSQL, per esempio `postgresql://utente:password@localhost:5432/pastigare?schema=public`. Codificare eventuali caratteri speciali della password nell’URL. |
 | `BETTER_AUTH_URL` | URL pubblico esatto dell’applicazione. |
 | `BETTER_AUTH_SECRET` | Segreto casuale di almeno 32 caratteri, esterno a Git. |
-| `SMTP_HOST`, `SMTP_FROM` | Abilitano l’invio esplicito delle email con tagliandi. |
+| `SMTP_HOST`, `SMTP_FROM` | Abilitano le email di accesso alla società e l’invio esplicito dei tagliandi. |
 | `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | Configurazione del server SMTP. |
 
 Per generare il segreto: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
@@ -48,7 +50,7 @@ La demo facoltativa funziona solo in sviluppo. In PowerShell impostare `$env:ALL
 
 1. L’admin crea il gestore da **Gestori**, poi un evento da **Impostazioni → Nuovo evento**, scegliendo il gestore assegnato e la scadenza. Società, menu e dati bancari possono essere completati successivamente. Un gestore può avere più eventi; un evento ha un solo gestore alla volta.
 2. Il gestore crea le società e le associa all’evento, aggiunge giornate, prezzi e piatti. Finché manca il menu le società vedono **Menu in preparazione**. I dati bancari sono necessari prima dell’invio di un ordine con bonifico. **Modifica evento** permette anche di disabilitare o riattivare l’evento.
-3. Le società si iscrivono con email e password oppure ricevono un accesso creato dal gestore. Completano nome società, referente e telefono. I dati fiscali vengono richiesti nel singolo ordine solo quando è selezionata la fattura.
+3. Le società ricevono un accesso creato dal gestore e scelgono la password dal link ricevuto via email. Completano nome società, referente e telefono. I dati fiscali vengono richiesti nel singolo ordine solo quando è selezionata la fattura.
 4. Il referente aggiunge partecipanti e pasti, sceglie bonifico, POS o contanti, salva e invia. Primo, secondo, contorno e dolce sono configurabili con più alternative. Ogni atleta/giornata può avere note alimentari.
 5. Quando riceve il saldo, il gestore apre l’ordine e usa **Segna pagamento ricevuto**, indicando data, riferimento e note facoltative. Funziona per bonifico, POS e contanti. L’ordine diventa pagato; vengono registrati importo, operatore e data della conferma. Il pagamento riguarda l’intero ordine, senza rate parziali.
 6. Per POS/contanti è possibile **Autorizzare i tagliandi** prima dell’incasso: l’ordine resta da pagare. La successiva registrazione del saldo conserva i codici già emessi. L’invio di email e PDF è esplicito; SMTP non configurato non impedisce il download.
@@ -89,10 +91,32 @@ I test coprono importi, ordini aggiuntivi, menu, versioni, concorrenza, 35 socie
 
 ## Installazione e backup
 
-`npm run package:release` prepara il pacchetto compilato per Ubuntu/Debian Linux x64 con OpenSSL 3, PM2 e Nginx. PostgreSQL deve essere disponibile sul server. Non sono inclusi credenziali, database locali o dati demo. Il controllo del pacchetto usa uno schema PostgreSQL locale temporaneo. Vedere [deploy/INSTALLAZIONE.md](deploy/INSTALLAZIONE.md).
+Per hosting gestiti con **Enhance**, eseguire `npm run package:release -- --enhance`: genera `dist/pastigare-enhance.zip`, con istruzioni [deploy/ENHANCE.md](deploy/ENHANCE.md) e `.env.example` dedicato. Il pannello avvia direttamente `node start.cjs` e gestisce il processo; non serve PM2. Richiede Node.js 24, Linux x64 con OpenSSL 3, PostgreSQL e accesso SSH per migrazioni e creazione admin (oppure assistenza del provider). Estrarre fuori dalla document root.
+
+`npm run package:release` compila Next.js e genera **`dist/pastigare-standalone.zip`**, pronto per Ubuntu/Debian Linux x64 con OpenSSL 3 e Node.js 24. Ogni pubblicazione sostituisce lo ZIP precedente; le cartelle temporanee vengono eliminate anche in caso di errore. Non serve PostgreSQL locale per preparare il pacchetto.
+
+Lo ZIP contiene `server.js`, `.next`, `public`, le dipendenze runtime, la configurazione PM2, `.env.example` e gli strumenti di migrazione/admin. Non include `.env`, credenziali, database, dati demo o risultati dei test. `artifacts/` è riservata ai risultati dei test e può essere svuotata.
+
+Sul server estrarre lo ZIP in `/srv/pastigare`, copiare `.env.example` in `.env` e impostare i parametri. Eseguire `node manage.cjs migrate`, poi `pm2 start ecosystem.config.cjs` e `pm2 save`. Non occorrono `npm install` o una build sul server. Vedere [deploy/INSTALLAZIONE.md](deploy/INSTALLAZIONE.md) per prima installazione e aggiornamenti.
+
+Il collaudo completo facoltativo si esegue con `npm run package:release -- --smoke-test` e usa uno schema PostgreSQL locale temporaneo. `--skip-build` riutilizza la build esistente, solo quando è già aggiornata.
 
 `python3 backup.py` legge `DATABASE_URL` dall’ambiente o dal `.env` accanto allo script. Usa `pg_dump` in formato custom, verifica l’archivio con `pg_restore --list` e conserva gli ultimi 14 backup riusciti. Un errore non sostituisce un backup valido. Installare client PostgreSQL compatibili con la versione del server e conservare copie fuori dal server. Il backup viene scritto in `backups/`; il database risiede nel server PostgreSQL.
 
 Per ripristinare usare `pg_restore --dbname=<URL-libpq-destinazione> --no-owner --no-acl --exit-on-error backup.dump` su un database vuoto, senza il parametro Prisma `?schema=...` nell’URL. Conservare anche `.env`, configurazione e versione del codice. Il backup del solo filesystem dell’applicazione non include PostgreSQL.
 
 Non sono previsti pagamenti online, rimborsi, sincronizzazione offline o più referenti per società.
+
+## Ripristino dei dati di prova locali
+
+`npm run demo:reset` svuota il database PostgreSQL locale configurato in `DATABASE_URL` e crea sei account, tre eventi, tre società e sei ordini di esempio (bozza, inviati, pagati e annullati), con menu, pagamenti e tagliandi. Impostare `ALLOW_DEMO=1` e `DEMO_PASSWORD` (8-128 caratteri). Il comando rifiuta database remoti e ambienti di produzione; eliminazione e inserimento avvengono in una sola transazione. Tutte le sessioni precedenti vengono eliminate. I dati sono fittizi e l’IBAN non va usato per bonifici.
+
+
+## Email di accesso, diagnostica e logo evento
+
+- Alla creazione di una società l’email di accesso parte automaticamente. La password manuale è facoltativa; senza password manuale l’account riceve una credenziale casuale non mostrata e il referente sceglie la propria dal link. Se SMTP manca o l’invio fallisce, la società rimane creata: correggere la configurazione e usare **Invia link password**, oppure impostare manualmente una password da **Reimposta password**.
+- `BETTER_AUTH_URL` deve essere l’URL pubblico esatto del sito, perché viene usato per il link `/activate`. SMTP e URL si configurano nel `.env` del server; riavviare l’app dopo averli cambiati.
+- **Registro invii email** è nel menu admin e gestore, anche collegato dal dettaglio ordine e dalle impostazioni admin. Mostra data, destinatario, tipo, esito, riferimento e diagnostica (codice, risposta SMTP, comando, errore di rete/TLS). L’admin vede tutti gli invii; il gestore quelli avviati dal proprio account. Il filtro **Solo errori** e la paginazione aiutano la ricerca.
+- Gli errori sono anche nei log del processo Node.js con prefisso `[mail]` e lo stesso riferimento; se il registro database non è disponibile, il log del processo rimane consultabile. Password, token e contenuto delle email non vengono registrati. `SENT` significa accettata dal server SMTP: eventuali rimbalzi successivi e spam vanno verificati presso il servizio email.
+- In **Configurazione evento → Logo dell’evento**, admin e gestore assegnato caricano/sostituiscono/rimuovono un PNG o JPEG, massimo 512 KB e 4096 × 4096 pixel. Creare prima l’evento. Il logo compare nel contesto evento e nelle pagine degli ordini delle società. È salvato nel database e incluso nei backup PostgreSQL; non modifica i PDF dei tagliandi.
+- Aggiornamento: pubblicare il nuovo pacchetto, eseguire **`node manage.cjs migrate`** (oppure `npm run db:migrate` in sviluppo), quindi riavviare. La migrazione aggiunge `Event.logo` e la tabella `MailLog` senza eliminare dati.

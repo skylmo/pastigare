@@ -637,7 +637,7 @@ test("note, metodo, anagrafica, SMTP non configurato e ordine portate", async ()
   const submitted = await d.getBooking(f.actor, saved.id);
   await d.releaseTickets(admin, submitted.id, submitted.version, "CASH");
   const { sendBookingMail } = await import("../src/lib/mail");
-  assert.match(await sendBookingMail(admin, saved.id), /SMTP non configurato/);
+  assert.match(await sendBookingMail(admin, saved.id), /Email non inviata/);
   const { report } = await import("../src/lib/reports");
   assert.deepEqual(
     (await report(admin, saved.eventId, saved.meals[0].dayId)).quantities.map(
@@ -647,46 +647,12 @@ test("note, metodo, anagrafica, SMTP non configurato e ordine portate", async ()
   );
 });
 
-test("registrazione autonoma atomica, ruolo fisso, profilo minimo", async () => {
-  const { registerSociety } = await import("../src/lib/registration");
+test("profilo società: completamento con soli dati del referente", async () => {
   const { saveProfile } = await import("../src/lib/profile");
-  const email = "New-" + randomUUID() + "@example.test";
-  const user = await registerSociety({
-    email,
-    password: "Test-Password-2026!",
-    role: "ADMIN",
-    societyId: "other",
-  });
-  assert.equal(user.role, "SOCIETY");
-  assert.equal(user.email, email.toLowerCase());
-  assert.equal(user.emailVerified, false);
+  const { actor: user } = await fixture();
   const society = await db.society.findUniqueOrThrow({
     where: { id: user.societyId! },
   });
-  assert.equal(society.profileCompleted, false);
-  assert.equal(
-    await db.eventSociety.count({ where: { societyId: society.id } }),
-    0,
-  );
-  const before = await db.society.count();
-  await assert.rejects(() =>
-    registerSociety({
-      email: email.toLowerCase(),
-      password: "Other-Password-2026!",
-    }),
-  );
-  assert.equal(await db.society.count(), before);
-  const account = await db.account.findFirstOrThrow({
-    where: { userId: user.id },
-  });
-  const { verifyPassword } = await import("better-auth/crypto");
-  assert.equal(
-    await verifyPassword({
-      hash: account.password!,
-      password: "Test-Password-2026!",
-    }),
-    true,
-  );
   await saveProfile(user, {
     name: "ASD Nuova",
     contact: "Anna Rossi",
@@ -739,6 +705,36 @@ test("fattura per ordine: bozza incompleta, validazione invio e dati indipendent
   nextInput.invoiceRequested = false;
   await d.saveDraft(f.actor, next.id, 0, nextInput);
   await d.submitBooking(f.actor, next.id, 1);
+});
+
+test("attivazione admin: otto caratteri accettati, sette rifiutati senza consumare il link", async () => {
+  const { issueActivation, activate } = await import("../src/lib/settings");
+  const user = await db.user.create({
+    data: {
+      id: randomUUID(),
+      name: "Admin password",
+      email: randomUUID() + "@example.test",
+      role: "ADMIN",
+    },
+  });
+  const link = await issueActivation(admin, user.id);
+  const token = new URL(link).searchParams.get("token")!;
+  await assert.rejects(() => activate(token, "1234567"), /8 a 128/);
+  assert.equal(
+    (await db.activation.findFirstOrThrow({ where: { userId: user.id } }))
+      .usedAt,
+    null,
+  );
+  await activate(token, "12345678");
+  const account = await db.account.findFirstOrThrow({
+    where: { userId: user.id },
+  });
+  assert.equal(
+    await (
+      await import("better-auth/crypto")
+    ).verifyPassword({ hash: account.password!, password: "12345678" }),
+    true,
+  );
 });
 
 test("migrazione fatture: conserva richiesta e dati degli ordini preesistenti", () => {
@@ -870,11 +866,84 @@ test("gestori isolati: ordini, menu, pagamenti, report, ritiri e riassegnazione"
   };
   await assert.rejects(
     () => settings.saveEvent(manager, { ...input, managerId: other.id }),
-    /Solo l’admin/,
+    /amministratore/,
+  );
+  await assert.rejects(
+    () => settings.saveEvent(manager, input),
+    /amministratore/,
+  );
+  const beforeEvent = await db.event.findUniqueOrThrow({
+    where: { id: f.event.id },
+  });
+  await db.society.update({
+    where: { id: f.actor.societyId },
+    data: { managerId: manager.id },
+  });
+  await settings.associateSocieties(manager, {
+    eventId: f.event.id,
+    societyIds: [],
+  });
+  assert.equal(
+    await db.eventSociety.count({ where: { eventId: f.event.id } }),
+    0,
+  );
+  await settings.associateSocieties(manager, {
+    eventId: f.event.id,
+    societyIds: input.societyIds,
+    name: "Manomesso",
+    status: "CLOSED",
+  });
+  assert.deepEqual(
+    await db.event.findUniqueOrThrow({ where: { id: f.event.id } }),
+    beforeEvent,
+  );
+  await assert.rejects(
+    () =>
+      settings.associateSocieties(other, {
+        eventId: f.event.id,
+        societyIds: [],
+      }),
+    /non disponibile/,
+  );
+  await assert.rejects(
+    () =>
+      settings.associateSocieties(f.actor, {
+        eventId: f.event.id,
+        societyIds: [],
+      }),
+    /gestore/,
   );
   await assert.rejects(
     () => settings.saveEvent(manager, { ...input, id: undefined }),
     /amministratore/,
+  );
+  const bankInput = {
+    eventId: f.event.id,
+    accountHolder: "Conto prova",
+    iban: "it00 x0000000000000000000000",
+    instructions: "Causale: codice ordine",
+    name: "Manomesso",
+    status: "CLOSED",
+    managerId: other.id,
+  };
+  await settings.saveEventBank(manager, bankInput);
+  const withBank = await db.event.findUniqueOrThrow({
+    where: { id: f.event.id },
+  });
+  assert.equal(withBank.accountHolder, bankInput.accountHolder);
+  assert.equal(withBank.iban, "IT00X0000000000000000000000");
+  assert.equal(withBank.instructions, bankInput.instructions);
+  assert.equal(withBank.name, beforeEvent.name);
+  assert.equal(withBank.status, beforeEvent.status);
+  assert.equal(withBank.managerId, beforeEvent.managerId);
+  assert.equal(withBank.closesAt.getTime(), beforeEvent.closesAt.getTime());
+  await assert.rejects(
+    () => settings.saveEventBank(other, bankInput),
+    /non disponibile/,
+  );
+  await assert.rejects(
+    () => settings.saveEventBank(f.actor, bankInput),
+    /gestore/,
   );
   await settings.saveEvent(admin, { ...input, managerId: other.id });
   await assert.rejects(() => d.getBooking(manager, f.b.id), /non disponibile/);
@@ -1020,4 +1089,230 @@ test("importazione SQLite atomica: conserva ordini, fatture, incassi e tagliandi
     await target.$disconnect();
     await dropTestDatabase(url);
   }
+});
+
+test("link password società: permessi, sostituzione, monouso, scadenza e accesso disattivato", async () => {
+  const settings = await import("../src/lib/settings");
+  process.env.BETTER_AUTH_URL = "http://localhost:3000";
+  const manager = await settings.saveManager(admin, {
+    name: "Gestore link",
+    email: randomUUID() + "@example.test",
+    password: "Password-test-2026",
+  });
+  const a = {
+    id: manager.id,
+    name: manager.name,
+    role: "MANAGER",
+    societyId: null,
+  };
+  const other = await settings.saveManager(admin, {
+    name: "Altro gestore link",
+    email: randomUUID() + "@example.test",
+    password: "Password-test-2026",
+  });
+  const user = await settings.createSociety(
+    a,
+    "Società link",
+    "Referente",
+    randomUUID() + "@example.test",
+  );
+  await assert.rejects(
+    settings.issueSocietyActivation({ ...a, id: other.id }, user.id),
+  );
+  await assert.rejects(
+    settings.issueSocietyActivation(
+      { ...a, role: "SOCIETY", societyId: user.societyId },
+      user.id,
+    ),
+  );
+  const first = await settings.issueSocietyActivation(a, user.id);
+  const second = await settings.issueSocietyActivation(a, user.id);
+  const token = (link: string) => new URL(link).searchParams.get("token")!;
+  await assert.rejects(
+    settings.activate(token(first.url), "Nuova-password-2026"),
+  );
+  await settings.activate(token(second.url), "Nuova-password-2026");
+  await assert.rejects(
+    settings.activate(token(second.url), "Altra-password-2026"),
+  );
+  const { verifyPassword } = await import("better-auth/crypto");
+  const account = await db.account.findFirstOrThrow({
+    where: { userId: user.id },
+  });
+  assert.equal(
+    await verifyPassword({
+      hash: account.password!,
+      password: "Nuova-password-2026",
+    }),
+    true,
+  );
+  const expired = await settings.issueSocietyActivation(a, user.id);
+  await db.activation.update({
+    where: { digest: expired.digest },
+    data: { expiresAt: new Date(Date.now() - 1000) },
+  });
+  await assert.rejects(
+    settings.activate(token(expired.url), "Altra-password-2026"),
+  );
+  const disabled = await settings.issueSocietyActivation(a, user.id);
+  await settings.setSocietyActive(a, user.societyId!, false);
+  await assert.rejects(
+    settings.activate(token(disabled.url), "Altra-password-2026"),
+  );
+  await assert.rejects(settings.issueSocietyActivation(a, user.id));
+});
+
+test("email accesso: contenuto, SMTP accettato, errori persistenti e segreti esclusi dai log", async () => {
+  const settings = await import("../src/lib/settings");
+  const mail = await import("../src/lib/mail");
+  const nodemailer = (await import("nodemailer")).default;
+  const original = nodemailer.createTransport;
+  const keys = [
+    "SMTP_HOST",
+    "SMTP_FROM",
+    "SMTP_USER",
+    "SMTP_PASSWORD",
+    "BETTER_AUTH_URL",
+  ];
+  const old = keys.map((k) => process.env[k]);
+  const user = await settings.createSociety(
+    admin,
+    "Società email",
+    "Referente",
+    randomUUID() + "@example.test",
+  );
+  process.env.BETTER_AUTH_URL = "http://localhost:3000";
+  process.env.SMTP_HOST = "smtp.example.test";
+  process.env.SMTP_FROM = "noreply@example.test";
+  process.env.SMTP_USER = "smtp-secret-user";
+  process.env.SMTP_PASSWORD = "smtp-secret-password";
+  let content: import("nodemailer/lib/mailer").Options | undefined;
+  let closed = 0;
+  try {
+    nodemailer.createTransport = (() => ({
+      sendMail: async (value: import("nodemailer/lib/mailer").Options) => {
+        content = value;
+        return { accepted: [user.email] };
+      },
+      close: () => {
+        closed++;
+      },
+    })) as unknown as typeof original;
+    const sent = await mail.sendSocietyAccessMail(admin, user.id);
+    assert.equal(sent.ok, true);
+    assert.equal(content?.to, user.email);
+    const url = String(content?.text).match(
+      /http:\/\/localhost:3000\/activate\?token=[a-f0-9]+/,
+    )?.[0];
+    assert.ok(url);
+    const log = await db.mailLog.findUniqueOrThrow({
+      where: { id: sent.logId },
+    });
+    assert.equal(log.status, "SENT");
+    assert.equal(log.diagnostic, "");
+    assert.ok(
+      !JSON.stringify(log).includes(new URL(url).searchParams.get("token")!),
+    );
+    nodemailer.createTransport = (() => ({
+      sendMail: async () => {
+        throw Object.assign(
+          new Error("Authentication smtp-secret-password failed token=abc123"),
+          {
+            code: "EAUTH",
+            responseCode: 535,
+            response: "535 Credentials smtp-secret-user rejected",
+          },
+        );
+      },
+      close: () => {
+        closed++;
+      },
+    })) as unknown as typeof original;
+    const failed = await mail.sendSocietyAccessMail(admin, user.id);
+    assert.equal(failed.ok, false);
+    const error = await db.mailLog.findUniqueOrThrow({
+      where: { id: failed.logId },
+    });
+    assert.equal(error.status, "ERROR");
+    assert.match(error.diagnostic, /EAUTH/);
+    assert.match(error.diagnostic, /535/);
+    assert.ok(!error.diagnostic.includes(process.env.SMTP_PASSWORD!));
+    assert.ok(!error.diagnostic.includes(process.env.SMTP_USER!));
+    assert.ok(!error.diagnostic.includes("abc123"));
+    assert.equal(
+      await db.activation.count({ where: { userId: user.id, usedAt: null } }),
+      0,
+    );
+    assert.equal(closed, 2);
+    delete process.env.SMTP_HOST;
+    const missing = await mail.sendSocietyAccessMail(admin, user.id);
+    assert.equal(missing.ok, false);
+    assert.match(
+      (await db.mailLog.findUniqueOrThrow({ where: { id: missing.logId } }))
+        .diagnostic,
+      /SMTP non configurato/,
+    );
+  } finally {
+    nodemailer.createTransport = original;
+    keys.forEach((k, i) => {
+      if (old[i] === undefined) delete process.env[k];
+      else process.env[k] = old[i];
+    });
+  }
+});
+
+test("logo evento: immagine valida, limiti, isolamento tra gestori e accesso società", async () => {
+  const settings = await import("../src/lib/settings");
+  const logo = await import("../src/lib/event-logo");
+  const { actor, event } = await fixture();
+  const png = await (
+    await import("sharp")
+  )
+    .default({
+      create: {
+        width: 20,
+        height: 20,
+        channels: 4,
+        background: { r: 20, g: 80, b: 60, alpha: 1 },
+      },
+    })
+    .png()
+    .toBuffer();
+  const file = new File([png], "logo.png", { type: "image/png" });
+  await logo.saveEventLogo(admin, event.id, file);
+  assert.match(
+    (await logo.getEventLogo(actor, event.id))!,
+    /^data:image\/png;base64,/,
+  );
+  assert.equal(
+    await logo.getEventLogo({ ...actor, societyId: "unrelated" }, event.id),
+    null,
+  );
+  await assert.rejects(
+    logo.saveEventLogo(
+      { ...admin, role: "MANAGER", id: "unrelated" },
+      event.id,
+      file,
+    ),
+  );
+  await assert.rejects(logo.saveEventLogo(actor, event.id, file));
+  await assert.rejects(
+    logo.readLogo(new File(["<svg></svg>"], "fake.png", { type: "image/png" })),
+  );
+  await assert.rejects(
+    logo.readLogo(
+      new File([new Uint8Array(logo.maxLogoBytes + 1)], "large.png"),
+    ),
+  );
+  const huge = Buffer.from(png);
+  huge.writeUInt32BE(5000, 16);
+  await assert.rejects(logo.readLogo(new File([huge], "huge.png")));
+  await assert.rejects(
+    logo.readLogo(new File([png.subarray(0, 25)], "broken.png")),
+  );
+  // Historical orders keep the logo accessible after association is removed.
+  await db.eventSociety.deleteMany({ where: { eventId: event.id } });
+  assert.ok(await logo.getEventLogo(actor, event.id));
+  await logo.saveEventLogo(admin, event.id, null, true);
+  assert.equal(await logo.getEventLogo(actor, event.id), null);
 });

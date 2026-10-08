@@ -7,8 +7,8 @@ async function main() {
   if (process.env.ALLOW_DEMO !== "1" || process.env.NODE_ENV === "production")
     throw new Error("Demo solo in sviluppo: imposta ALLOW_DEMO=1.");
   const password = process.env.DEMO_PASSWORD;
-  if (!password || password.length < 12)
-    throw new Error("Imposta DEMO_PASSWORD (almeno 12 caratteri).");
+  if (!password || password.length < 8)
+    throw new Error("Imposta DEMO_PASSWORD (almeno 8 caratteri).");
   const hash = await hashPassword(password);
   const s =
     (await db.society.findFirst({

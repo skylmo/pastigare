@@ -1,50 +1,629 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-09-29T15:16:26.7835747Z",
-  "title": "Design System: PastiGare",
+  "generatedAt": "2026-10-04T11:25:44.0909896Z",
+  "title": "Design System: My Food",
   "extensions": {
     "shadows": [],
     "motion": [],
     "breakpoints": [
       {
+        "name": "overview-max",
+        "value": "1200px"
+      },
+      {
         "name": "intermediate-max",
         "value": "950px"
+      },
+      {
+        "name": "navigation-max",
+        "value": "850px"
       },
       {
         "name": "mobile-max",
         "value": "650px"
       }
-    ]
+    ],
+    "colorMeta": {
+      "muted": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0266 171.90)",
+          "oklch(0.25 0.0266 171.90)",
+          "oklch(0.35 0.0266 171.90)",
+          "oklch(0.45 0.0266 171.90)",
+          "oklch(0.55 0.0266 171.90)",
+          "oklch(0.7 0.0266 171.90)",
+          "oklch(0.85 0.0266 171.90)",
+          "oklch(0.95 0.0266 171.90)"
+        ],
+        "displayName": "muted"
+      },
+      "line": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0126 164.78)",
+          "oklch(0.25 0.0126 164.78)",
+          "oklch(0.35 0.0126 164.78)",
+          "oklch(0.45 0.0126 164.78)",
+          "oklch(0.55 0.0126 164.78)",
+          "oklch(0.7 0.0126 164.78)",
+          "oklch(0.85 0.0126 164.78)",
+          "oklch(0.95 0.0126 164.78)"
+        ],
+        "displayName": "line"
+      },
+      "paper": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0000 89.88)",
+          "oklch(0.25 0.0000 89.88)",
+          "oklch(0.35 0.0000 89.88)",
+          "oklch(0.45 0.0000 89.88)",
+          "oklch(0.55 0.0000 89.88)",
+          "oklch(0.7 0.0000 89.88)",
+          "oklch(0.85 0.0000 89.88)",
+          "oklch(0.95 0.0000 89.88)"
+        ],
+        "displayName": "paper"
+      },
+      "surface": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0025 165.08)",
+          "oklch(0.25 0.0025 165.08)",
+          "oklch(0.35 0.0025 165.08)",
+          "oklch(0.45 0.0025 165.08)",
+          "oklch(0.55 0.0025 165.08)",
+          "oklch(0.7 0.0025 165.08)",
+          "oklch(0.85 0.0025 165.08)",
+          "oklch(0.95 0.0025 165.08)"
+        ],
+        "displayName": "surface"
+      },
+      "header": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0000 89.88)",
+          "oklch(0.25 0.0000 89.88)",
+          "oklch(0.35 0.0000 89.88)",
+          "oklch(0.45 0.0000 89.88)",
+          "oklch(0.55 0.0000 89.88)",
+          "oklch(0.7 0.0000 89.88)",
+          "oklch(0.85 0.0000 89.88)",
+          "oklch(0.95 0.0000 89.88)"
+        ],
+        "displayName": "header"
+      },
+      "mint": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(0.15 0.0118 170.26)",
+          "oklch(0.25 0.0118 170.26)",
+          "oklch(0.35 0.0118 170.26)",
+          "oklch(0.45 0.0118 170.26)",
+          "oklch(0.55 0.0118 170.26)",
+          "oklch(0.7 0.0118 170.26)",
+          "oklch(0.85 0.0118 170.26)",
+          "oklch(0.95 0.0118 170.26)"
+        ],
+        "displayName": "mint"
+      },
+      "nav-active": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(0.15 0.0244 167.06)",
+          "oklch(0.25 0.0244 167.06)",
+          "oklch(0.35 0.0244 167.06)",
+          "oklch(0.45 0.0244 167.06)",
+          "oklch(0.55 0.0244 167.06)",
+          "oklch(0.7 0.0244 167.06)",
+          "oklch(0.85 0.0244 167.06)",
+          "oklch(0.95 0.0244 167.06)"
+        ],
+        "displayName": "nav-active"
+      },
+      "heading": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0228 177.10)",
+          "oklch(0.25 0.0228 177.10)",
+          "oklch(0.35 0.0228 177.10)",
+          "oklch(0.45 0.0228 177.10)",
+          "oklch(0.55 0.0228 177.10)",
+          "oklch(0.7 0.0228 177.10)",
+          "oklch(0.85 0.0228 177.10)",
+          "oklch(0.95 0.0228 177.10)"
+        ],
+        "displayName": "heading"
+      },
+      "accent": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(0.15 0.0704 182.77)",
+          "oklch(0.25 0.0704 182.77)",
+          "oklch(0.35 0.0704 182.77)",
+          "oklch(0.45 0.0704 182.77)",
+          "oklch(0.55 0.0704 182.77)",
+          "oklch(0.7 0.0704 182.77)",
+          "oklch(0.85 0.0704 182.77)",
+          "oklch(0.95 0.0704 182.77)"
+        ],
+        "displayName": "accent"
+      },
+      "accent-hover": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "primary",
+        "tonalRamp": [
+          "oklch(0.15 0.0596 183.33)",
+          "oklch(0.25 0.0596 183.33)",
+          "oklch(0.35 0.0596 183.33)",
+          "oklch(0.45 0.0596 183.33)",
+          "oklch(0.55 0.0596 183.33)",
+          "oklch(0.7 0.0596 183.33)",
+          "oklch(0.85 0.0596 183.33)",
+          "oklch(0.95 0.0596 183.33)"
+        ],
+        "displayName": "accent-hover"
+      },
+      "secondary-border": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0241 165.72)",
+          "oklch(0.25 0.0241 165.72)",
+          "oklch(0.35 0.0241 165.72)",
+          "oklch(0.45 0.0241 165.72)",
+          "oklch(0.55 0.0241 165.72)",
+          "oklch(0.7 0.0241 165.72)",
+          "oklch(0.85 0.0241 165.72)",
+          "oklch(0.95 0.0241 165.72)"
+        ],
+        "displayName": "secondary-border"
+      },
+      "secondary-hover": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(0.15 0.0118 170.26)",
+          "oklch(0.25 0.0118 170.26)",
+          "oklch(0.35 0.0118 170.26)",
+          "oklch(0.45 0.0118 170.26)",
+          "oklch(0.55 0.0118 170.26)",
+          "oklch(0.7 0.0118 170.26)",
+          "oklch(0.85 0.0118 170.26)",
+          "oklch(0.95 0.0118 170.26)"
+        ],
+        "displayName": "secondary-hover"
+      },
+      "danger": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.1566 20.37)",
+          "oklch(0.25 0.1566 20.37)",
+          "oklch(0.35 0.1566 20.37)",
+          "oklch(0.45 0.1566 20.37)",
+          "oklch(0.55 0.1566 20.37)",
+          "oklch(0.7 0.1566 20.37)",
+          "oklch(0.85 0.1566 20.37)",
+          "oklch(0.95 0.1566 20.37)"
+        ],
+        "displayName": "danger"
+      },
+      "danger-hover": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.1290 19.82)",
+          "oklch(0.25 0.1290 19.82)",
+          "oklch(0.35 0.1290 19.82)",
+          "oklch(0.45 0.1290 19.82)",
+          "oklch(0.55 0.1290 19.82)",
+          "oklch(0.7 0.1290 19.82)",
+          "oklch(0.85 0.1290 19.82)",
+          "oklch(0.95 0.1290 19.82)"
+        ],
+        "displayName": "danger-hover"
+      },
+      "field-border": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0299 165.14)",
+          "oklch(0.25 0.0299 165.14)",
+          "oklch(0.35 0.0299 165.14)",
+          "oklch(0.45 0.0299 165.14)",
+          "oklch(0.55 0.0299 165.14)",
+          "oklch(0.7 0.0299 165.14)",
+          "oklch(0.85 0.0299 165.14)",
+          "oklch(0.95 0.0299 165.14)"
+        ],
+        "displayName": "field-border"
+      },
+      "field-hover": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0704 182.77)",
+          "oklch(0.25 0.0704 182.77)",
+          "oklch(0.35 0.0704 182.77)",
+          "oklch(0.45 0.0704 182.77)",
+          "oklch(0.55 0.0704 182.77)",
+          "oklch(0.7 0.0704 182.77)",
+          "oklch(0.85 0.0704 182.77)",
+          "oklch(0.95 0.0704 182.77)"
+        ],
+        "displayName": "field-hover"
+      },
+      "focus": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0704 182.77)",
+          "oklch(0.25 0.0704 182.77)",
+          "oklch(0.35 0.0704 182.77)",
+          "oklch(0.45 0.0704 182.77)",
+          "oklch(0.55 0.0704 182.77)",
+          "oklch(0.7 0.0704 182.77)",
+          "oklch(0.85 0.0704 182.77)",
+          "oklch(0.95 0.0704 182.77)"
+        ],
+        "displayName": "focus"
+      },
+      "status-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0076 228.85)",
+          "oklch(0.25 0.0076 228.85)",
+          "oklch(0.35 0.0076 228.85)",
+          "oklch(0.45 0.0076 228.85)",
+          "oklch(0.55 0.0076 228.85)",
+          "oklch(0.7 0.0076 228.85)",
+          "oklch(0.85 0.0076 228.85)",
+          "oklch(0.95 0.0076 228.85)"
+        ],
+        "displayName": "status-bg"
+      },
+      "status-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0372 234.32)",
+          "oklch(0.25 0.0372 234.32)",
+          "oklch(0.35 0.0372 234.32)",
+          "oklch(0.45 0.0372 234.32)",
+          "oklch(0.55 0.0372 234.32)",
+          "oklch(0.7 0.0372 234.32)",
+          "oklch(0.85 0.0372 234.32)",
+          "oklch(0.95 0.0372 234.32)"
+        ],
+        "displayName": "status-text"
+      },
+      "paid-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0209 166.08)",
+          "oklch(0.25 0.0209 166.08)",
+          "oklch(0.35 0.0209 166.08)",
+          "oklch(0.45 0.0209 166.08)",
+          "oklch(0.55 0.0209 166.08)",
+          "oklch(0.7 0.0209 166.08)",
+          "oklch(0.85 0.0209 166.08)",
+          "oklch(0.95 0.0209 166.08)"
+        ],
+        "displayName": "paid-bg"
+      },
+      "paid-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0905 159.76)",
+          "oklch(0.25 0.0905 159.76)",
+          "oklch(0.35 0.0905 159.76)",
+          "oklch(0.45 0.0905 159.76)",
+          "oklch(0.55 0.0905 159.76)",
+          "oklch(0.7 0.0905 159.76)",
+          "oklch(0.85 0.0905 159.76)",
+          "oklch(0.95 0.0905 159.76)"
+        ],
+        "displayName": "paid-text"
+      },
+      "submitted-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0483 87.57)",
+          "oklch(0.25 0.0483 87.57)",
+          "oklch(0.35 0.0483 87.57)",
+          "oklch(0.45 0.0483 87.57)",
+          "oklch(0.55 0.0483 87.57)",
+          "oklch(0.7 0.0483 87.57)",
+          "oklch(0.85 0.0483 87.57)",
+          "oklch(0.95 0.0483 87.57)"
+        ],
+        "displayName": "submitted-bg"
+      },
+      "submitted-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0983 78.10)",
+          "oklch(0.25 0.0983 78.10)",
+          "oklch(0.35 0.0983 78.10)",
+          "oklch(0.45 0.0983 78.10)",
+          "oklch(0.55 0.0983 78.10)",
+          "oklch(0.7 0.0983 78.10)",
+          "oklch(0.85 0.0983 78.10)",
+          "oklch(0.95 0.0983 78.10)"
+        ],
+        "displayName": "submitted-text"
+      },
+      "cancelled-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0220 10.61)",
+          "oklch(0.25 0.0220 10.61)",
+          "oklch(0.35 0.0220 10.61)",
+          "oklch(0.45 0.0220 10.61)",
+          "oklch(0.55 0.0220 10.61)",
+          "oklch(0.7 0.0220 10.61)",
+          "oklch(0.85 0.0220 10.61)",
+          "oklch(0.95 0.0220 10.61)"
+        ],
+        "displayName": "cancelled-bg"
+      },
+      "cancelled-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.1351 17.64)",
+          "oklch(0.25 0.1351 17.64)",
+          "oklch(0.35 0.1351 17.64)",
+          "oklch(0.45 0.1351 17.64)",
+          "oklch(0.55 0.1351 17.64)",
+          "oklch(0.7 0.1351 17.64)",
+          "oklch(0.85 0.1351 17.64)",
+          "oklch(0.95 0.1351 17.64)"
+        ],
+        "displayName": "cancelled-text"
+      },
+      "toolbar": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "secondary",
+        "tonalRamp": [
+          "oklch(0.15 0.0118 170.26)",
+          "oklch(0.25 0.0118 170.26)",
+          "oklch(0.35 0.0118 170.26)",
+          "oklch(0.45 0.0118 170.26)",
+          "oklch(0.55 0.0118 170.26)",
+          "oklch(0.7 0.0118 170.26)",
+          "oklch(0.85 0.0118 170.26)",
+          "oklch(0.95 0.0118 170.26)"
+        ],
+        "displayName": "toolbar"
+      },
+      "label": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0339 165.46)",
+          "oklch(0.25 0.0339 165.46)",
+          "oklch(0.35 0.0339 165.46)",
+          "oklch(0.45 0.0339 165.46)",
+          "oklch(0.55 0.0339 165.46)",
+          "oklch(0.7 0.0339 165.46)",
+          "oklch(0.85 0.0339 165.46)",
+          "oklch(0.95 0.0339 165.46)"
+        ],
+        "displayName": "label"
+      },
+      "placeholder": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0282 233.39)",
+          "oklch(0.25 0.0282 233.39)",
+          "oklch(0.35 0.0282 233.39)",
+          "oklch(0.45 0.0282 233.39)",
+          "oklch(0.55 0.0282 233.39)",
+          "oklch(0.7 0.0282 233.39)",
+          "oklch(0.85 0.0282 233.39)",
+          "oklch(0.95 0.0282 233.39)"
+        ],
+        "displayName": "placeholder"
+      },
+      "navigation-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0307 230.95)",
+          "oklch(0.25 0.0307 230.95)",
+          "oklch(0.35 0.0307 230.95)",
+          "oklch(0.45 0.0307 230.95)",
+          "oklch(0.55 0.0307 230.95)",
+          "oklch(0.7 0.0307 230.95)",
+          "oklch(0.85 0.0307 230.95)",
+          "oklch(0.95 0.0307 230.95)"
+        ],
+        "displayName": "navigation-text"
+      },
+      "error-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0163 12.78)",
+          "oklch(0.25 0.0163 12.78)",
+          "oklch(0.35 0.0163 12.78)",
+          "oklch(0.45 0.0163 12.78)",
+          "oklch(0.55 0.0163 12.78)",
+          "oklch(0.7 0.0163 12.78)",
+          "oklch(0.85 0.0163 12.78)",
+          "oklch(0.95 0.0163 12.78)"
+        ],
+        "displayName": "error-bg"
+      },
+      "error-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.1460 19.73)",
+          "oklch(0.25 0.1460 19.73)",
+          "oklch(0.35 0.1460 19.73)",
+          "oklch(0.45 0.1460 19.73)",
+          "oklch(0.55 0.1460 19.73)",
+          "oklch(0.7 0.1460 19.73)",
+          "oklch(0.85 0.1460 19.73)",
+          "oklch(0.95 0.1460 19.73)"
+        ],
+        "displayName": "error-text"
+      },
+      "success-bg": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0182 161.12)",
+          "oklch(0.25 0.0182 161.12)",
+          "oklch(0.35 0.0182 161.12)",
+          "oklch(0.45 0.0182 161.12)",
+          "oklch(0.55 0.0182 161.12)",
+          "oklch(0.7 0.0182 161.12)",
+          "oklch(0.85 0.0182 161.12)",
+          "oklch(0.95 0.0182 161.12)"
+        ],
+        "displayName": "success-bg"
+      },
+      "success-text": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0858 159.57)",
+          "oklch(0.25 0.0858 159.57)",
+          "oklch(0.35 0.0858 159.57)",
+          "oklch(0.45 0.0858 159.57)",
+          "oklch(0.55 0.0858 159.57)",
+          "oklch(0.7 0.0858 159.57)",
+          "oklch(0.85 0.0858 159.57)",
+          "oklch(0.95 0.0858 159.57)"
+        ],
+        "displayName": "success-text"
+      },
+      "destructive-soft": {
+        "rampPurpose": "Rampa sintetica esplorativa; i valori implementati sono definiti nel frontmatter.",
+        "role": "neutral",
+        "tonalRamp": [
+          "oklch(0.15 0.0162 17.44)",
+          "oklch(0.25 0.0162 17.44)",
+          "oklch(0.35 0.0162 17.44)",
+          "oklch(0.45 0.0162 17.44)",
+          "oklch(0.55 0.0162 17.44)",
+          "oklch(0.7 0.0162 17.44)",
+          "oklch(0.85 0.0162 17.44)",
+          "oklch(0.95 0.0162 17.44)"
+        ],
+        "displayName": "destructive-soft"
+      }
+    },
+    "typographyMeta": {
+      "overview": {
+        "purpose": "Titolo panoramica desktop; 26px su mobile"
+      },
+      "deadline": {
+        "purpose": "Giorno nelle scadenze"
+      },
+      "subsection": {
+        "purpose": "Titoli laterali e titoli mobile"
+      },
+      "amount": {
+        "purpose": "Importi del riepilogo; 19px su mobile"
+      }
+    }
   },
   "components": [
     {
-      "name": "Pulsante principale",
       "kind": "button",
+      "name": "Pulsante principale",
       "refersTo": "button-primary",
-      "description": "Azione operativa principale con focus visibile.",
-      "html": "<button class=\"ds-primary\">Salva bozza</button>",
-      "css": ".ds-primary { font: 600 14px/1.4 'Noto Sans', sans-serif; background: var(--accent, #974e30); color: #fff; border: 1px solid var(--accent, #974e30); border-radius: 7px; padding: 10px 18px; min-height: 44px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; } .ds-primary:hover { background: #783c25; } .ds-primary:focus-visible { outline: 3px solid #c08423; outline-offset: 3px; } .ds-primary:disabled { opacity: .5; cursor: not-allowed; }"
+      "css": ".ds-primary{font:600 14px/1.4 'Noto Sans',sans-serif;background:var(--accent,#125c53);color:white;border:1px solid var(--accent,#125c53);border-radius:7px;padding:10px 18px;min-height:44px;cursor:pointer}.ds-primary:hover{background:#0d4942}.ds-primary:focus-visible{outline:3px solid #125c53;outline-offset:3px} .ds-primary:disabled{opacity:.5;cursor:not-allowed}",
+      "description": "Pulsante principale",
+      "html": "<button class=\"ds-primary\">Salva bozza</button>"
+    },
+    {
+      "kind": "button",
+      "name": "Pulsante secondario",
+      "refersTo": "button-secondary",
+      "css": ".ds-secondary{font:600 14px/1.4 'Noto Sans',sans-serif;background:white;color:var(--ink,#192925);border:1px solid #b8cbc2;border-radius:7px;padding:10px 18px;min-height:44px;cursor:pointer}.ds-secondary:hover{background:#e8f2ee;border-color:#125c53}.ds-secondary:focus-visible{outline:3px solid #125c53;outline-offset:3px}",
+      "description": "Pulsante secondario",
+      "html": "<button class=\"ds-secondary\">Filtra</button>"
+    },
+    {
+      "kind": "input",
+      "name": "Campo ricerca",
+      "refersTo": "input",
+      "css": ".ds-label{display:grid;gap:7px;font:600 13px/1.55 'Noto Sans',sans-serif;color:#273e34}.ds-input{font:400 14px/1.55 'Noto Sans',sans-serif;width:100%;min-height:44px;padding:10px 12px;border:1px solid #98afa4;border-radius:6px;background:white;color:var(--ink,#192925)}.ds-input:hover{border-color:#125c53}.ds-input:focus-visible{outline:3px solid #125c53;outline-offset:3px} .ds-input::placeholder{color:#647782}",
+      "description": "Campo ricerca",
+      "html": "<label class=\"ds-label\">Cerca evento o gestore<input class=\"ds-input\" type=\"search\" placeholder=\"Nome evento o gestore\"></label>"
+    },
+    {
+      "kind": "nav",
+      "name": "Navigazione admin",
+      "refersTo": "navigation-admin",
+      "css": ".ds-nav{display:grid;gap:8px;padding:24px 16px;width:232px;background:#e8f2ee;font:600 14px/1.55 'Noto Sans',sans-serif}.ds-nav a{display:flex;align-items:center;min-height:48px;padding:12px 16px;border-radius:7px;color:#526772;text-decoration:none}.ds-nav a[aria-current]{background:#d4e8df;color:#0d4942}.ds-nav a:hover{color:#125c53}.ds-nav a:focus-visible{outline:3px solid #125c53;outline-offset:3px}",
+      "description": "Navigazione admin",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Amministrazione\"><a href=\"#panoramica\" aria-current=\"page\">Panoramica</a><a href=\"#eventi\">Eventi</a><a href=\"#gestori\">Gestori</a></nav>"
+    },
+    {
+      "kind": "chip",
+      "name": "Stato pagato",
+      "refersTo": "status-paid",
+      "css": ".ds-status{display:inline-block;padding:5px 10px;border-radius:5px;background:#e0f1e9;color:#196443;font:600 12px/1.4 'Noto Sans',sans-serif}",
+      "description": "Stato pagato",
+      "html": "<span class=\"ds-status\">Pagato</span>"
+    },
+    {
+      "kind": "card",
+      "name": "Pannello operativo",
+      "refersTo": "panel",
+      "css": ".ds-panel{background:var(--paper,#fff);color:var(--ink,#192925);border:1px solid var(--line,#dce6e1);border-radius:10px;padding:24px;font:400 14px/1.55 'Noto Sans',sans-serif}.ds-panel h2{font-size:20px;line-height:1.25;font-weight:700;margin:0 0 16px}.ds-panel p{margin:0}",
+      "description": "Pannello operativo",
+      "html": "<section class=\"ds-panel\"><h2>Pagamento ricevuto</h2><p>Controlla importo e società prima di confermare.</p></section>"
     }
   ],
   "narrative": {
-    "northStar": "Interfaccia operativa",
-    "overview": "Interfaccia semplice e ordinata per prenotazioni e gestione pasti. Logo my food fornito dal cliente, testata bianca con bordo giallo, Noto Sans locale, superfici neutre calde e azioni terracotta. Gerarchia testuale, gruppi di campi e separatori sottili guidano il lavoro senza decorazioni promozionali.",
+    "northStar": "Operate",
+    "overview": "My Food è un ambiente di lavoro calmo e ordinato: petrolio per azioni e orientamento, menta per strumenti e navigazione, superfici bianche su fondo neutro. Il marchio locale unisce un simbolo vettoriale a due archi sopra un piatto e il nome My Food in testo HTML. La direzione A / Petrolio è stata approvata il 04/10/2026; composizione della prima superficie e origine del mock sono registrate nel brief `.impeccable/my-food-restyle-surface.md`.\n\nUna sola identità accompagna tre percorsi distinti: amministrazione del portafoglio eventi, operazioni del gestore e prenotazioni della società. Gerarchia testuale, dati tabulari, etichette visibili e separatori sottili guidano il lavoro. Gli stati sono espressi con parole; il colore li accompagna. Il codice CSS e i componenti applicativi costituiscono la fonte del sistema documentato.",
     "keyCharacteristics": [
-      "Leggibilità e ordine",
-      "Controlli nativi con etichette visibili",
-      "Stati testuali",
-      "Superfici piatte"
+      "Leggibilità e ordine operativo.",
+      "Controlli nativi con etichette visibili.",
+      "Stati testuali e contesto evento riconoscibile.",
+      "Superfici piatte e navigazione distinta per ruolo."
     ],
-    "rules": [],
+    "rules": [
+      {
+        "section": "colors",
+        "body": "Nessuno stato, errore o pagamento può dipendere dal solo colore.",
+        "name": "Stato esplicito"
+      }
+    ],
     "dos": [
-      "Mantenere etichette italiane visibili e focus evidente.",
-      "Riutilizzare Noto Sans locale e la palette esistente.",
-      "Disporre le scelte pasto in una colonna a tutta larghezza fino a 650px.",
-      "Lasciare la barra di salvataggio nel flusso della pagina."
+      "**Do:** mantenere etichette italiane dirette, focus evidente, controlli nativi e dati facilmente scansionabili.",
+      "**Do:** riusare Noto Sans locale, palette e spaziature esistenti; mantenere le scelte pasto a tutta larghezza su telefono.",
+      "**Do:** lasciare salvataggio e totale nel flusso della pagina."
     ],
     "donts": [
-      "Non introdurre decorazioni promozionali, gradienti o animazioni decorative.",
-      "Non comunicare gli stati con il solo colore."
+      "**Don't:** introdurre illustrazioni, slogan, gradienti o animazioni decorative.",
+      "**Don't:** comunicare stato o errore con il solo colore, né sovrapporre azioni ai campi della prenotazione."
     ]
   }
 }

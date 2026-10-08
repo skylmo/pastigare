@@ -90,6 +90,7 @@ model Society {
   events EventSociety[]
 }
 model Event {
+  logo String?
   managerId String?
   manager User? @relation("EventManager", fields: [managerId], references: [id])
   @@index([managerId])
@@ -232,5 +233,18 @@ model AuditLog {
   entityId String
   details String
   createdAt DateTime @default(now())
+  @@index([entityId, createdAt])
+}
+
+model MailLog {
+  id String @id
+  actorId String
+  kind String
+  entityId String
+  recipient String
+  status String
+  diagnostic String @default("")
+  createdAt DateTime @default(now())
+  @@index([actorId, createdAt])
   @@index([entityId, createdAt])
 }

@@ -14,7 +14,6 @@ import {
 } from "./domain";
 import { localRomeToUtc } from "./format";
 import { Prisma } from "@prisma/client";
-
 // Society credentials affect every event using that account. Shared accounts
 // are administered centrally; a manager controls only their own accounts.
 async function requireSocietyControl(
@@ -37,7 +36,6 @@ async function requireSocietyControl(
       "Accesso della società gestibile solo dall’admin o dal gestore proprietario esclusivo.",
     );
 }
-
 export async function saveManager(a: Actor, input: unknown) {
   requireAdmin(a);
   const data = z
@@ -71,7 +69,6 @@ export async function saveManager(a: Actor, input: unknown) {
     return user;
   });
 }
-
 export async function setManagerActive(a: Actor, id: string, active: boolean) {
   requireAdmin(a);
   return transaction(async (tx) => {
@@ -83,7 +80,6 @@ export async function setManagerActive(a: Actor, id: string, active: boolean) {
     await audit(tx, a, active ? "GESTORE_ATTIVATO" : "GESTORE_DISATTIVATO", id);
   });
 }
-
 export async function resetManagerPassword(
   a: Actor,
   id: string,
@@ -114,7 +110,6 @@ export async function resetManagerPassword(
     await audit(tx, a, "PASSWORD_GESTORE_REIMPOSTATA", id);
   });
 }
-
 export async function assignSociety(a: Actor, id: string, managerId: string) {
   requireAdmin(a);
   return transaction(async (tx) => {
@@ -147,9 +142,48 @@ export async function issueActivation(a: Actor, userId: string) {
   });
   return `${process.env.BETTER_AUTH_URL}/activate?token=${token}`;
 }
+// A reset link does not change existing credentials until the recipient uses it.
+export async function issueSocietyActivation(a: Actor, userId: string) {
+  requireStaff(a);
+  let base: URL | undefined;
+  const token = randomBytes(32).toString("hex");
+  const digest = createHash("sha256").update(token).digest("hex");
+  const user = await transaction(async (tx) => {
+    const u = await tx.user.findUnique({
+      where: { id: userId },
+      include: { society: true },
+    });
+    if (
+      !u ||
+      u.role !== "SOCIETY" ||
+      !u.societyId ||
+      !u.active ||
+      !u.society?.active
+    )
+      throw new RuleError("Referente non disponibile o accesso disattivato.");
+    await requireSocietyControl(tx, a, u.societyId);
+    base = new URL(process.env.BETTER_AUTH_URL || "");
+    if (
+      !["http:", "https:"].includes(base.protocol) ||
+      base.username ||
+      base.password
+    )
+      throw new Error(
+        "Configura BETTER_AUTH_URL con l’indirizzo pubblico del sito.",
+      );
+    await tx.activation.deleteMany({ where: { userId, usedAt: null } });
+    await tx.activation.create({
+      data: { userId, digest, expiresAt: new Date(Date.now() + 86400000) },
+    });
+    await audit(tx, a, "LINK_ACCESSO_SOCIETA", u.societyId);
+    return u;
+  });
+  const url = new URL("/activate", base!);
+  url.searchParams.set("token", token);
+  return { user, url: url.toString(), digest };
+}
 export async function activate(token: string, password: string) {
-  if (password.length < 12 || password.length > 128)
-    throw new RuleError("La password deve contenere da 12 a 128 caratteri.");
+  validateManagedPassword(password);
   const digest = createHash("sha256").update(token).digest("hex");
   const passwordHash = await hashPassword(password);
   return transaction(async (tx) => {
@@ -200,7 +234,7 @@ export async function createSociety(
   name: string,
   contact: string,
   email: string,
-  password: string,
+  password: string = randomBytes(32).toString("hex"),
 ) {
   requireStaff(a);
   validateManagedPassword(password);
@@ -302,7 +336,7 @@ export const eventSchema = z.object({
   instructions: z.string().max(1000),
 });
 export async function saveEvent(a: Actor, input: unknown) {
-  requireStaff(a);
+  requireAdmin(a);
   const { id, managerId, closesAt, societyIds, ...rest } =
     eventSchema.parse(input);
   const data = {
@@ -366,6 +400,55 @@ export async function saveEvent(a: Actor, input: unknown) {
       societyIds: selected,
     });
     return event;
+  });
+}
+export async function saveEventBank(a: Actor, input: unknown) {
+  requireStaff(a);
+  const { eventId, ...data } = eventSchema
+    .pick({ accountHolder: true, iban: true, instructions: true })
+    .extend({ eventId: z.string().min(1) })
+    .parse(input);
+  return transaction(async (tx) => {
+    await requireEventAccess(tx, a, eventId);
+    await tx.event.update({
+      where: { id: eventId },
+      data: {
+        ...data,
+        iban: data.iban.replace(/\s/g, "").toUpperCase(),
+      },
+    });
+    await audit(tx, a, "BONIFICO_EVENTO_SALVATO", eventId);
+  });
+}
+export async function associateSocieties(a: Actor, input: unknown) {
+  requireStaff(a);
+  const { eventId, societyIds } = z
+    .object({
+      eventId: z.string().min(1),
+      societyIds: z.array(z.string().min(1)),
+    })
+    .parse(input);
+  return transaction(async (tx) => {
+    await requireEventAccess(tx, a, eventId);
+    const selected = [...new Set(societyIds)];
+    if (
+      (await tx.society.count({
+        where: { id: { in: selected }, ...societyScope(a) },
+      })) !== selected.length
+    )
+      throw new RuleError("Una delle società selezionate non è disponibile.");
+    await tx.eventSociety.deleteMany({
+      where: { eventId, societyId: { notIn: selected } },
+    });
+    for (const societyId of selected)
+      await tx.eventSociety.upsert({
+        where: { eventId_societyId: { eventId, societyId } },
+        create: { eventId, societyId },
+        update: {},
+      });
+    await audit(tx, a, "SOCIETA_EVENTO_ASSOCIATE", eventId, {
+      societyIds: selected,
+    });
   });
 }
 export const daySchema = z.object({

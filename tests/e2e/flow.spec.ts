@@ -239,7 +239,9 @@ test("password gestita dal gestore, reset e isolamento degli ordini", async ({
   await s.getByLabel("Telefono referente").fill("0123456789");
   await s.getByRole("button", { name: "Salva dati e continua" }).click();
   await expect(s).not.toHaveURL(/profile/);
-  const id = bookingLink!.split("/").pop();
+  const id = new URL(bookingLink!, "http://localhost").pathname
+    .split("/")
+    .pop();
   expect(
     (await s.request.get(`/api/bookings/${id}/tickets?all=1`)).status(),
   ).toBe(403);
@@ -395,54 +397,20 @@ test("POS in sede: emissione, email da configurare e saldo successivo", async ({
   await staff.close();
 });
 
-test("iscrizione email/password, profilo di soli tre campi e accesso successivo", async ({
-  browser,
-}) => {
-  const context = await browser.newContext({
-    extraHTTPHeaders: { "x-real-ip": "signup-test-" + Date.now() },
-  });
-  const page = await context.newPage();
+test("iscrizione disabilitata anche tramite URL e API", async ({ page }) => {
   await page.goto("/login");
-  await page.getByRole("link", { name: "Iscriviti", exact: true }).click();
-  await expect(page.locator("form input")).toHaveCount(2);
-  await page.getByLabel("Email", { exact: true }).fill("nuova@example.test");
-  await page
-    .getByLabel("Password", { exact: true })
-    .fill("Test-PastiGare-2026!");
-  await page.screenshot({
-    path: "artifacts/screenshots/register-desktop.png",
-    fullPage: true,
+  await expect(page.getByRole("link", { name: "Iscriviti" })).toHaveCount(0);
+  await expect(
+    page.getByText("Per ottenere un account, contatta il gestore."),
+  ).toBeVisible();
+  await page.goto("/register");
+  await expect(page).toHaveURL(/\/login$/);
+  const response = await page.request.post("/api/auth/sign-up/email", {
+    data: {
+      name: "Nuova società",
+      email: "nuova@example.test",
+      password: "Test-PastiGare-2026!",
+    },
   });
-  await page.getByRole("button", { name: "Iscriviti", exact: true }).click();
-  await expect(page).toHaveURL(/profile/);
-  await expect(page.locator("form input")).toHaveCount(3);
-  await page.goto("/");
-  await expect(page).toHaveURL(/profile/);
-  await page
-    .getByLabel("Nome della società", { exact: true })
-    .fill("ASD Nuova");
-  await page.getByLabel("Nome referente", { exact: true }).fill("Anna Rossi");
-  await page.getByLabel("Telefono referente").fill("0123456789");
-  await page.screenshot({
-    path: "artifacts/screenshots/profile-desktop.png",
-    fullPage: true,
-  });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.screenshot({
-    path: "artifacts/screenshots/profile-mobile.png",
-    fullPage: true,
-  });
-  expect(
-    await page.evaluate(
-      () => document.documentElement.scrollWidth <= innerWidth,
-    ),
-  ).toBeTruthy();
-  await page.getByRole("button", { name: "Salva dati e continua" }).click();
-  await expect(page).toHaveURL(process.env.BETTER_AUTH_URL + "/");
-  await expect(page.getByText(/Chiedi al gestore di associare/)).toBeVisible();
-  await page.getByRole("button", { name: "Esci", exact: true }).click();
-  await expect(page).toHaveURL(/login/);
-  await login(page, "nuova@example.test");
-  await expect(page).toHaveURL(process.env.BETTER_AUTH_URL + "/");
-  await context.close();
+  expect(response.ok()).toBeFalsy();
 });

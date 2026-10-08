@@ -23,6 +23,23 @@ test("database pulito: società → evento pubblicato → menu → partecipanti 
   await a.getByLabel("Password", { exact: true }).fill("Test-PastiGare-2026!");
   await a.getByRole("button", { name: "Accedi", exact: true }).click();
   await expect(a).toHaveURL(/\/admin$/);
+  await expect(
+    a.getByRole("heading", { name: "Il tuo primo evento" }),
+  ).toBeVisible();
+  await a.setViewportSize({ width: 1536, height: 1024 });
+  await a.screenshot({
+    path: "artifacts/screenshots/restyle-no-events-desktop.png",
+    fullPage: true,
+  });
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.screenshot({
+    path: "artifacts/screenshots/restyle-no-events-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await a.setViewportSize({ width: 1280, height: 900 });
   await a.goto("/admin/settings");
   await expect(
     a.getByRole("button", { name: "Crea evento pubblicato" }),
@@ -41,6 +58,28 @@ test("database pulito: società → evento pubblicato → menu → partecipanti 
   await expect(
     a.getByRole("cell").filter({ hasText: "Società collaudo" }),
   ).toBeVisible();
+  await expect(a.getByText(/Società creata/)).toBeVisible();
+  await a.goto("/admin/mail-logs?status=error");
+  await expect(
+    a.getByRole("heading", { name: "Registro invii email" }),
+  ).toBeVisible();
+  await expect(a.getByText("Link password", { exact: true })).toBeVisible();
+  await expect(a.getByText(/SMTP non configurato: impostare/)).toBeVisible();
+  await a.setViewportSize({ width: 1536, height: 1024 });
+  await a.screenshot({
+    path: "artifacts/screenshots/mail-logs-desktop.png",
+    fullPage: true,
+  });
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.screenshot({
+    path: "artifacts/screenshots/mail-logs-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await a.setViewportSize({ width: 1280, height: 900 });
+  await a.goto("/admin/settings?section=societies");
   await a.getByRole("link", { name: "Eventi e menu", exact: true }).click();
   await a
     .getByLabel("Nome evento", { exact: true })
@@ -63,6 +102,47 @@ test("database pulito: società → evento pubblicato → menu → partecipanti 
   await a.getByRole("button", { name: "Crea evento pubblicato" }).click();
   await expect(a).toHaveURL(/event=/);
   const eventUrl = a.url();
+  const image = await (
+    await import("sharp")
+  )
+    .default({
+      create: {
+        width: 220,
+        height: 80,
+        channels: 4,
+        background: { r: 20, g: 90, b: 75, alpha: 1 },
+      },
+    })
+    .png()
+    .toBuffer();
+  await a
+    .getByLabel("Immagine del logo")
+    .setInputFiles({
+      name: "evento.png",
+      mimeType: "image/png",
+      buffer: image,
+    });
+  await a.getByRole("button", { name: "Carica logo", exact: true }).click();
+  await expect(
+    a.getByRole("button", { name: "Sostituisci logo", exact: true }),
+  ).toBeVisible();
+  await expect(a.locator(".logo-preview")).toBeVisible();
+  const logoUrl = await a.locator(".logo-preview").getAttribute("src");
+  expect((await a.request.get(logoUrl!)).status()).toBe(200);
+  await a
+    .getByRole("heading", { name: "Logo dell’evento", exact: true })
+    .scrollIntoViewIfNeeded();
+  await a.setViewportSize({ width: 1536, height: 1024 });
+  await a.screenshot({ path: "artifacts/screenshots/event-logo-desktop.png" });
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a
+    .getByRole("heading", { name: "Logo dell’evento", exact: true })
+    .scrollIntoViewIfNeeded();
+  await a.screenshot({ path: "artifacts/screenshots/event-logo-mobile.png" });
+  expect(
+    await a.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await a.setViewportSize({ width: 1280, height: 900 });
   await expect(
     a.getByText(/Evento pubblicato · 1 società associata/),
   ).toBeVisible();

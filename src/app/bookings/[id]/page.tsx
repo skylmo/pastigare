@@ -84,9 +84,33 @@ export default async function BookingPage({
     })),
   };
   return (
-    <Shell>
-      <Link href={admin ? "/admin" : "/"}>Tutti gli ordini</Link>
+    <Shell
+      eventId={b.eventId}
+      returnTo={
+        p.back?.startsWith("/admin?")
+          ? new URLSearchParams(p.back.slice(7)).get("return") || ""
+          : ""
+      }
+    >
+      <Link
+        href={
+          admin
+            ? p.back?.startsWith("/admin?")
+              ? p.back
+              : `/admin?event=${b.eventId}`
+            : "/"
+        }
+      >
+        Tutti gli ordini
+      </Link>
       <h1 style={{ marginTop: 20 }}>{b.society.name}</h1>
+      {b.event.logo && !admin && (
+        <img
+          className="event-logo"
+          src={`/api/events/${b.eventId}/logo`}
+          alt={`Logo di ${b.event.name}`}
+        />
+      )}
       <p>
         {b.event.name} · {b.code}
       </p>
@@ -338,6 +362,9 @@ export default async function BookingPage({
                   SMTP da configurare. Puoi già scaricare i tagliandi.
                 </p>
               )}
+              <p>
+                <Link href="/admin/mail-logs">Registro invii email</Link>
+              </p>
               <ActionForm action={emailAction}>
                 <Hidden name="id" value={b.id} />
                 <button disabled={!smtpConfigured()}>

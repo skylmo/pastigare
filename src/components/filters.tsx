@@ -19,7 +19,12 @@ export async function Filters({
     }),
     society
       ? db.society.findMany({
-          where: societyScope(actor),
+          where: {
+            ...societyScope(actor),
+            ...(values.event
+              ? { events: { some: { eventId: values.event } } }
+              : {}),
+          },
           orderBy: { name: "asc" },
         })
       : [],
@@ -35,18 +40,27 @@ export async function Filters({
       : [],
   ]);
   return (
-    <form className="toolbar filters">
-      <label>
-        Evento
-        <select name="event" defaultValue={values.event || ""}>
-          <option value="">Tutti gli eventi</option>
-          {events.map((e) => (
-            <option key={e.id} value={e.id}>
-              {e.name}
-            </option>
-          ))}
-        </select>
-      </label>
+    <form
+      className={`toolbar filters ${values.event ? "filters-context" : ""}`}
+    >
+      {values.return && (
+        <input type="hidden" name="return" value={values.return} />
+      )}
+      {values.event ? (
+        <input type="hidden" name="event" value={values.event} />
+      ) : (
+        <label>
+          Evento
+          <select name="event" defaultValue={values.event || ""}>
+            <option value="">Tutti gli eventi</option>
+            {events.map((e) => (
+              <option key={e.id} value={e.id}>
+                {e.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       {day && (
         <label>
           Giornata

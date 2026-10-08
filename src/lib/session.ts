@@ -4,8 +4,11 @@ import { auth } from "./auth";
 import { db, ready } from "./db";
 import { isStaff } from "./domain";
 export async function currentUser(allowIncomplete = false) {
+  // Read request data before connecting: authenticated pages render at runtime,
+  // so a production build must not require a running database.
+  const requestHeaders = await headers();
   await ready();
-  const session = await auth.api.getSession({ headers: await headers() });
+  const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) redirect("/login");
   const user = await db.user.findUnique({
     where: { id: session.user.id },

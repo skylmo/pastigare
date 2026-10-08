@@ -1,16 +1,17 @@
 # Installazione PastiGare con PostgreSQL
 
-Il pacchetto contiene l’app compilata, le migrazioni PostgreSQL, gli strumenti admin/importazione e il backup. Richiede Node.js 24, PostgreSQL, PM2 e OpenSSL 3 su Ubuntu/Debian Linux x64. Installare anche i client `pg_dump`, `pg_restore` e `psql`, compatibili con il server PostgreSQL. Il pacchetto si genera da Windows con `npm run package:release`.
+Eseguire `npm run package:release`: il risultato è `dist/pastigare-standalone.zip`. Le cartelle di lavoro vengono eliminate e lo ZIP precedente viene sostituito solo dopo il successo. La pubblicazione non richiede un database locale. Il pacchetto contiene Next.js standalone, asset statici, dipendenze runtime, migrazioni PostgreSQL, strumenti admin/importazione e backup. Richiede Node.js 24, PostgreSQL, PM2 e OpenSSL 3 su Ubuntu/Debian Linux x64. Per il backup installare anche i client `pg_dump`, `pg_restore` e `psql`, compatibili con il server PostgreSQL.
 
 ## Prima installazione
 
 1. Predisporre un database PostgreSQL vuoto `pastigare`, con un utente dedicato che può creare tabelle e applicare migrazioni nel proprio schema.
-2. Caricare la cartella compilata sul server, per esempio `/srv/pastigare`, e assegnarla all’utente del servizio.
+2. Caricare lo ZIP sul server ed estrarlo in `/srv/pastigare` (`unzip pastigare-standalone.zip -d /srv/pastigare`). I file sono direttamente alla radice dello ZIP. Assegnare la cartella all’utente del servizio.
 3. Copiare `.env.example` in `.env`. Impostare `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET` e una `PORT` libera.
 
 ```sh
 cd /srv/pastigare
 cp .env.example .env
+chmod 600 .env
 node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 # Modificare .env con URL pubblico, URL PostgreSQL e il segreto generato.
 node manage.cjs migrate
@@ -21,7 +22,7 @@ pm2 save
 
 Aprire il link riservato stampato dal comando `admin` per impostare la password. Da **Gestori**, creare i gestori e assegnare loro gli eventi dalle impostazioni. Non serve `npm install` sul server. `start.cjs` carica `.env` dalla cartella del pacchetto; il database è sul server PostgreSQL, non nella cartella dell’app.
 
-Configurare Nginx usando la stessa porta di `.env`, TLS e intestazioni proxy. Il controllo salute è `/api/health`. Configurare `pm2 startup` per il riavvio automatico. Impostare SMTP solo quando si vuole abilitare l’invio esplicito dei tagliandi.
+Configurare Nginx usando la stessa porta di `.env`, TLS e intestazioni proxy. Il controllo salute è `/api/health`. Configurare `pm2 startup` per il riavvio automatico. Impostare SMTP per le email con link password alla creazione delle società e per l’invio manuale dei tagliandi. Dopo questo aggiornamento eseguire `node manage.cjs migrate` prima di riavviare: aggiunge il registro email e il logo evento.
 
 ## Aggiornamento da SQLite
 
@@ -40,8 +41,8 @@ Riavviare dopo aver controllato ordini e tagliandi. Per tornare alla versione pr
 
 1. Fermare il servizio e fare un backup PostgreSQL verificato.
 2. Conservare `.env`, configurazione PM2/Nginx e pacchetto precedente.
-3. Caricare il nuovo pacchetto e ripristinare la configurazione.
-4. Eseguire `node manage.cjs migrate`, poi riavviare il servizio.
+3. Estrarre il nuovo ZIP in una cartella vuota e copiarvi il `.env` di produzione, senza sostituirlo con l’esempio. Conservare i backup fuori dalla cartella sostituita.
+4. Eseguire `node manage.cjs migrate`, portare la nuova cartella in `/srv/pastigare`, poi `pm2 restart pastigare --update-env`. Se cambia il percorso usare `pm2 delete pastigare` e `pm2 start ecosystem.config.cjs`, poi `pm2 save`.
 5. Controllare salute, accessi, eventi, esportazioni e PDF.
 
 ## Backup e ripristino

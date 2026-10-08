@@ -54,6 +54,13 @@ export default async function Home() {
           <section key={e.id} className="event-orders">
             <div className="section-head">
               <div>
+                {e.logo && (
+                  <img
+                    className="event-logo"
+                    src={`/api/events/${e.id}/logo`}
+                    alt={`Logo di ${e.name}`}
+                  />
+                )}
                 <h2>{e.name}</h2>
                 <p className="muted">Ordini entro il {timeLabel(e.closesAt)}</p>
               </div>

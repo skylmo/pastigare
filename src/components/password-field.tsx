@@ -3,9 +3,13 @@ import { useState, useId } from "react";
 export function PasswordField({
   label = "Password",
   name = "password",
+  required = true,
+  help = "Almeno 8 caratteri. Comunicala al referente.",
 }: {
   label?: string;
   name?: string;
+  required?: boolean;
+  help?: string;
 }) {
   const [visible, setVisible] = useState(false),
     id = useId();
@@ -18,7 +22,7 @@ export function PasswordField({
             id={id}
             type={visible ? "text" : "password"}
             name={name}
-            required
+            required={required}
             minLength={8}
             maxLength={128}
             autoComplete="new-password"
@@ -34,7 +38,7 @@ export function PasswordField({
           </button>
         </div>
         <small id={id + "-help"} className="help">
-          Almeno 8 caratteri. Comunicala al referente.
+          {help}
         </small>
       </div>
     </div>

@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { notFound } from "next/navigation";
+import { RefreshManagers } from "@/components/refresh-managers";
 import { eventScope, societyScope } from "@/lib/domain";
 import { staffUser } from "@/lib/session";
 import { db } from "@/lib/db";
@@ -6,7 +8,13 @@ import { Shell } from "@/components/shell";
 import { ActionForm, Hidden } from "@/components/forms";
 import { DayEditor } from "@/components/day-editor";
 import { PasswordField } from "@/components/password-field";
-import { eventAction, societyAction } from "@/app/actions";
+import {
+  eventAction,
+  eventSocietiesAction,
+  eventBankAction,
+  eventLogoAction,
+  societyAction,
+} from "@/app/actions";
 import { dateLabel, utcToRomeInput, money, countLabel } from "@/lib/format";
 export default async function Settings({
   searchParams,
@@ -47,6 +55,9 @@ export default async function Settings({
         })
       : [],
   ]);
+  if (p.event && p.event !== "new" && !events.some((e) => e.id === p.event))
+    notFound();
+  if (!admin && p.event === "new") notFound();
   const event =
     p.event === "new"
       ? undefined
@@ -56,34 +67,58 @@ export default async function Settings({
     (s.managerId === actor.id &&
       s.events.every((x) => x.event.managerId === actor.id));
   return (
-    <Shell>
+    <Shell
+      eventId={section === "events" ? event?.id : undefined}
+      returnTo={p.return}
+    >
       <div className="page-heading">
-        <h1>Impostazioni</h1>
+        <h1>
+          {section === "societies"
+            ? "Società e accessi"
+            : event
+              ? admin
+                ? "Configurazione evento"
+                : "Menu e società"
+              : admin
+                ? "Nuovo evento"
+                : "Eventi assegnati"}
+        </h1>
       </div>
       <div className="section-tabs">
         <Link
           aria-current={section === "events" ? "page" : undefined}
-          href="/admin/settings"
+          href={event ? `/admin/settings?event=${event.id}` : "/admin/settings"}
         >
-          Eventi e menu
+          {admin ? "Eventi e menu" : "Menu e società"}
         </Link>
         <Link
           aria-current={section === "societies" ? "page" : undefined}
-          href="/admin/settings?section=societies"
+          href={
+            event
+              ? `/admin/settings?section=societies&event=${event.id}`
+              : "/admin/settings?section=societies"
+          }
         >
           Società e accessi
         </Link>
       </div>
+      {p.saved === "1" && event && (
+        <p className="success" role="status">
+          Evento salvato. Prossimi passi: associa le società e configura le
+          giornate del menu.{" "}
+          <Link href={`/admin?event=${event.id}`}>Apri ordini e pagamenti</Link>
+        </p>
+      )}
       {section === "events" ? (
         <>
           <div className="section-head">
             <h2>
               {event?.name || (admin ? "Nuovo evento" : "Eventi assegnati")}
             </h2>
-            {event && (
+            {admin && event && (
               <a
                 className="button secondary"
-                href={`?event=${event.id}&edit=1#modifica-evento`}
+                href={`?event=${event.id}&edit=1${p.return ? "&return=" + encodeURIComponent(p.return) : ""}#modifica-evento`}
               >
                 Modifica evento
               </a>
@@ -130,13 +165,15 @@ export default async function Settings({
               {event.status === "CLOSED"
                 ? "Le società non possono inserire nuovi ordini."
                 : event.closesAt < new Date()
-                  ? "La scadenza delle prenotazioni è trascorsa: puoi modificarla nell’evento."
+                  ? admin
+                    ? "La scadenza delle prenotazioni è trascorsa: puoi modificarla nell’evento."
+                    : "La scadenza delle prenotazioni è trascorsa. Contatta l’admin per modificarla."
                   : event.days.length === 0
                     ? "Aggiungi una giornata con il menu per consentire le prenotazioni."
                     : "Le società associate possono prenotare fino alla scadenza."}
             </p>
           )}
-          {(admin || event) && (
+          {admin && (
             <details
               id="modifica-evento"
               className="panel event-details"
@@ -147,6 +184,7 @@ export default async function Settings({
               </summary>
               <ActionForm key={event?.id || "new"} action={eventAction}>
                 {event && <Hidden name="id" value={event.id} />}
+                {p.return && <Hidden name="return" value={p.return} />}
                 <div className="form-section">
                   {admin ? (
                     <label>
@@ -178,8 +216,16 @@ export default async function Settings({
                   )}
                   {admin && !managers.some((m) => m.active) && (
                     <p className="notice">
-                      Prima <Link href="/admin/managers">crea un gestore</Link>{" "}
-                      per assegnare l’evento.
+                      Prima{" "}
+                      <Link
+                        href="/admin/managers?return=new"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        crea un gestore in una nuova scheda
+                      </Link>{" "}
+                      per assegnare l’evento. I campi restano in questa scheda.
+                      Dopo la creazione, <RefreshManagers />
                     </p>
                   )}
                   <div className="grid">
@@ -312,10 +358,123 @@ export default async function Settings({
               </ActionForm>
             </details>
           )}
+          {!admin && event && (
+            <details className="panel" open>
+              <summary>Società associate</summary>
+              <ActionForm action={eventSocietiesAction}>
+                <Hidden name="eventId" value={event.id} />
+                <p className="help">
+                  I dati generali dell’evento sono gestiti dall’admin. Puoi
+                  configurare il menu, associare le società partecipanti e
+                  completare i dati per il bonifico.
+                </p>
+                <div className="grid society-checks">
+                  {societies.map((s) => (
+                    <label className="check" key={s.id}>
+                      <input
+                        type="checkbox"
+                        name="societyIds"
+                        value={s.id}
+                        defaultChecked={event.societies.some(
+                          (x) => x.societyId === s.id,
+                        )}
+                      />
+                      {s.name}
+                      {!s.active ? " (accesso disattivato)" : ""}
+                    </label>
+                  ))}
+                </div>
+                <div className="form-footer">
+                  <button>Salva società associate</button>
+                </div>
+              </ActionForm>
+            </details>
+          )}
           {!admin && !event && (
             <p className="empty">
               Nessun evento assegnato. L’admin può assegnarti un evento.
             </p>
+          )}
+          {!admin && event && (
+            <details className="panel" open>
+              <summary>Dati per il bonifico</summary>
+              <ActionForm action={eventBankAction}>
+                <Hidden name="eventId" value={event.id} />
+                <div className="form-section">
+                  <div className="grid">
+                    <label>
+                      Intestatario conto
+                      <input
+                        name="accountHolder"
+                        defaultValue={event.accountHolder}
+                        maxLength={150}
+                      />
+                    </label>
+                    <label>
+                      IBAN
+                      <input
+                        name="iban"
+                        defaultValue={event.iban}
+                        maxLength={34}
+                      />
+                    </label>
+                  </div>
+                  <label>
+                    Istruzioni pagamento
+                    <textarea
+                      name="instructions"
+                      defaultValue={event.instructions}
+                      maxLength={1000}
+                    />
+                  </label>
+                </div>
+                <div className="form-footer">
+                  <button>Salva dati bonifico</button>
+                </div>
+              </ActionForm>
+            </details>
+          )}
+          {event && (
+            <section className="panel">
+              <h2>Logo dell’evento</h2>
+              {event.logo && (
+                <img
+                  className="event-logo logo-preview"
+                  src={`/api/events/${event.id}/logo`}
+                  alt={`Logo di ${event.name}`}
+                />
+              )}
+              <ActionForm action={eventLogoAction}>
+                <Hidden name="eventId" value={event.id} />
+                <label>
+                  Immagine del logo
+                  <input
+                    type="file"
+                    name="logo"
+                    accept="image/png,image/jpeg"
+                    required
+                    aria-describedby="logo-help"
+                  />
+                </label>
+                <p id="logo-help" className="help">
+                  PNG o JPEG, massimo 512 KB e 4096 × 4096 pixel. Il logo appare
+                  nelle pagine dell’evento e negli ordini delle società.
+                </p>
+                <button>
+                  {event.logo ? "Sostituisci logo" : "Carica logo"}
+                </button>
+              </ActionForm>
+              {event.logo && (
+                <ActionForm
+                  action={eventLogoAction}
+                  confirm="Rimuovere il logo dell’evento?"
+                >
+                  <Hidden name="eventId" value={event.id} />
+                  <Hidden name="remove" value="true" />
+                  <button className="text-button">Rimuovi logo</button>
+                </ActionForm>
+              )}
+            </section>
           )}
           {event && (
             <>
@@ -401,7 +560,10 @@ export default async function Settings({
                     Email di accesso
                     <input type="email" name="email" required maxLength={200} />
                   </label>
-                  <PasswordField />
+                  <PasswordField
+                    required={false}
+                    help="Facoltativa, almeno 8 caratteri. Il referente riceverà comunque un link per scegliere la propria password."
+                  />
                 </div>
               </div>
               <div className="form-footer">
@@ -438,6 +600,22 @@ export default async function Settings({
                       <span className="muted">{s.email}</span>
                     </td>
                     <td>
+                      {s.user &&
+                        s.active &&
+                        s.user.active &&
+                        canEditSociety(s) && (
+                          <ActionForm action={societyAction}>
+                            <Hidden name="op" value="access" />
+                            <Hidden name="userId" value={s.user.id} />
+                            <button className="text-button">
+                              Invia link password
+                            </button>
+                            <p className="help">
+                              Valido 24 ore. Sostituisce il link precedente; la
+                              password attuale resta valida fino all’utilizzo.
+                            </p>
+                          </ActionForm>
+                        )}
                       {s.user && canEditSociety(s) && (
                         <details className="inline-details">
                           <summary>Reimposta password</summary>

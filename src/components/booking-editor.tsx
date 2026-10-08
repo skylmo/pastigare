@@ -245,6 +245,24 @@ export function BookingEditor({
             </div>
           );
         })}
+      <section className="panel" aria-label="Riepilogo della prenotazione">
+        <h2>Riepilogo pasti</h2>
+        <p>Controlla le giornate e le quantità prima di salvare e inviare.</p>
+        <ul>
+          {days.map((d) => {
+            const meals = data.participants.filter((p) =>
+              p.meals.some((m) => m.dayId === d.id),
+            ).length;
+            return meals > 0 ? (
+              <li key={d.id}>
+                {dateLabel(d.date)} · {countLabel(meals, "pasto", "pasti")} ·{" "}
+                {money(meals * d.price)}
+              </li>
+            ) : null;
+          })}
+        </ul>
+        <strong>Totale ordine: {money(total)}</strong>
+      </section>
       <h2>Pagamento e fatturazione</h2>
       <label>
         Come vuoi pagare?
@@ -305,7 +323,14 @@ export function BookingEditor({
         </span>
         {dirty && <span className="notice">Modifiche non salvate</span>}
       </div>
-      {message && <p role="status">{message}</p>}
+      {message && (
+        <p
+          role="status"
+          className={message === "Bozza salvata." ? "success" : "error"}
+        >
+          {message}
+        </p>
+      )}
       {dirty && (
         <p className="help">Salva la bozza prima di inviare la prenotazione.</p>
       )}

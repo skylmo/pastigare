@@ -1,5 +1,5 @@
 "use client";
-import { useActionState, useEffect } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { ActionResult, logoutAction } from "@/app/actions";
 export function ActionForm({
@@ -20,6 +20,34 @@ export function ActionForm({
     message: "",
   });
   const router = useRouter();
+  const formRef = useRef<HTMLFormElement>(null),
+    valuesRef = useRef<FormData | null>(null),
+    errorRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!state.ok && state.message && valuesRef.current) {
+      const saved = valuesRef.current;
+      const restore = requestAnimationFrame(() => {
+        formRef.current
+          ?.querySelectorAll<
+            HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+          >("input[name], select[name], textarea[name]")
+          .forEach((field) => {
+            if (
+              field instanceof HTMLInputElement &&
+              ["checkbox", "radio"].includes(field.type)
+            )
+              field.checked = saved.getAll(field.name).includes(field.value);
+            else if (
+              !(field instanceof HTMLInputElement && field.type === "file") &&
+              saved.has(field.name)
+            )
+              field.value = String(saved.get(field.name) || "");
+          });
+        errorRef.current?.focus();
+      });
+      return () => cancelAnimationFrame(restore);
+    }
+  }, [state]);
   useEffect(() => {
     if (state.ok) {
       if (state.url && !linkResult) router.push(state.url);
@@ -28,18 +56,25 @@ export function ActionForm({
   }, [state, router, linkResult]);
   return (
     <form
+      ref={formRef}
       action={submit}
       className={className}
       onSubmit={(e) => {
-        if (confirm && !window.confirm(confirm)) e.preventDefault();
+        if (confirm && !window.confirm(confirm)) {
+          e.preventDefault();
+          return;
+        }
+        valuesRef.current = new FormData(e.currentTarget);
       }}
     >
       <fieldset disabled={pending}>{children}</fieldset>
       {pending && <p role="status">Salvataggio…</p>}
       {state.message && (
         <p
+          ref={state.ok ? undefined : errorRef}
+          tabIndex={state.ok ? undefined : -1}
           role={state.ok ? "status" : "alert"}
-          className={state.ok ? "success" : "error"}
+          className={state.warning ? "notice" : state.ok ? "success" : "error"}
         >
           {state.message}
         </p>

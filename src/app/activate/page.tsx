@@ -1,3 +1,4 @@
+import { Brand } from "@/components/brand";
 import { ActionForm, Hidden } from "@/components/forms";
 import { activateAction } from "@/app/actions";
 export default async function Activate({
@@ -8,6 +9,7 @@ export default async function Activate({
   const p = await searchParams;
   return (
     <main className="auth">
+      <Brand />
       <h1>Imposta password</h1>
       <ActionForm action={activateAction}>
         <Hidden name="token" value={p.token || ""} />
@@ -17,19 +19,19 @@ export default async function Activate({
             <input
               type="password"
               name="password"
-              minLength={12}
+              minLength={8}
               maxLength={128}
               autoComplete="new-password"
               required
             />
           </label>
-          <p className="help">Almeno 12 caratteri.</p>
+          <p className="help">Almeno 8 caratteri.</p>
           <label>
             Ripeti password
             <input
               type="password"
               name="confirm"
-              minLength={12}
+              minLength={8}
               maxLength={128}
               autoComplete="new-password"
               required

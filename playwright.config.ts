@@ -12,7 +12,7 @@ export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: process.env.PASTIGARE_CLEAN_TEST
     ? "clean.spec.ts"
-    : ["flow.spec.ts", "tenancy.spec.ts"],
+    : ["flow.spec.ts", "tenancy.spec.ts", "restyle.spec.ts"],
   fullyParallel: false,
   workers: 1,
   timeout: 90000,

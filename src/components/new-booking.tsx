@@ -6,14 +6,20 @@ import { operationAction } from "@/app/actions";
 
 export function NewBooking({
   events,
+  currentEvent = "",
 }: {
+  currentEvent?: string;
   events: {
     id: string;
     name: string;
     societies: { id: string; name: string }[];
   }[];
 }) {
-  const [eventId, setEventId] = useState(events[0]?.id || "");
+  const [eventId, setEventId] = useState(
+    events.some((e) => e.id === currentEvent)
+      ? currentEvent
+      : events[0]?.id || "",
+  );
   const event = events.find((e) => e.id === eventId);
   if (!events.length)
     return (
