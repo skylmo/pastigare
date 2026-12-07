@@ -1,4 +1,4 @@
-import nodemailer from "nodemailer";
+import { sendConfiguredMail } from "./mail-transport";
 import type Mail from "nodemailer/lib/mailer";
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
@@ -6,9 +6,6 @@ import { Actor, paidBooking, requireStaff, audit, transaction } from "./domain";
 import { issueSocietyActivation } from "./settings";
 import { ticketPdf } from "./pdf";
 import { money } from "./format";
-export function smtpConfigured() {
-  return !!(process.env.SMTP_HOST && process.env.SMTP_FROM);
-}
 export type MailContext = {
   actorId: string;
   kind: string;
@@ -31,6 +28,9 @@ export function mailDiagnostic(error: unknown) {
     "response",
     "errno",
     "syscall",
+    "exitCode",
+    "signal",
+    "stderr",
   ])
     if (typeof e[key] === "string" || typeof e[key] === "number")
       details[key] = e[key] as string | number;
@@ -90,39 +90,27 @@ async function deliver(
   build: () => Promise<Mail.Options>,
 ): Promise<MailResult> {
   const logId = randomUUID();
-  let transport: ReturnType<typeof nodemailer.createTransport> | undefined;
   try {
-    if (!smtpConfigured())
-      throw new Error("SMTP non configurato: impostare SMTP_HOST e SMTP_FROM.");
-    transport = nodemailer.createTransport({
-      host: process.env.SMTP_HOST,
-      port: Number(process.env.SMTP_PORT || 587),
-      secure: process.env.SMTP_SECURE === "true",
-      requireTLS: process.env.SMTP_SECURE !== "true",
-      auth: process.env.SMTP_USER
-        ? { user: process.env.SMTP_USER, pass: process.env.SMTP_PASSWORD }
-        : undefined,
-      connectionTimeout: 10000,
-      socketTimeout: 20000,
-    });
-    const sent = await transport.sendMail({
+    const sent = await sendConfiguredMail({
       from: process.env.SMTP_FROM,
       to: context.recipient,
       ...(await build()),
     });
     if (!sent.accepted?.length)
-      throw new Error("Destinatario non accettato dal server SMTP.");
+      throw new Error("Destinatario non accettato dal servizio email.");
     await saveLog(logId, context, "SENT");
-    return { ok: true, message: "Email accettata dal server SMTP.", logId };
+    return {
+      ok: true,
+      message: "Email presa in carico dal servizio di invio.",
+      logId,
+    };
   } catch (error) {
     await logMailError(context, error, logId);
     return {
       ok: false,
-      message: `Email non inviata. Consulta il Registro invii email (riferimento ${logId}) e riprova.`,
+      message: `Email non inviata. Il dettaglio è disponibile all'amministratore nel Registro invii email (riferimento ${logId}). Riprova dopo la verifica.`,
       logId,
     };
-  } finally {
-    transport?.close();
   }
 }
 export async function sendSocietyAccessMail(
@@ -215,7 +203,7 @@ export async function sendBookingMail(a: Actor, id: string) {
       },
       error,
     );
-    return `Email accettata dal server SMTP, ma lo storico dell’ordine non è stato aggiornato. Consulta il Registro invii email (riferimento ${logId}) prima di reinviare.`;
+    return `Email presa in carico dal servizio di invio, ma lo storico dell’ordine non è stato aggiornato. Il dettaglio è disponibile all'amministratore nel Registro invii email (riferimento ${logId}). Richiedi una verifica prima di reinviare.`;
   }
   return "Email e tagliandi inviati a " + b.society.email + ".";
 }

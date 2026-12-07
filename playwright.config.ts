@@ -32,6 +32,11 @@ export default defineConfig({
       DATABASE_URL: database,
       BETTER_AUTH_URL: process.env.BETTER_AUTH_URL,
       BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET,
+      MAIL_TRANSPORT: "sendmail",
+      SMTP_FROM: "",
+      SMTP_HOST: "",
+      SMTP_USER: "",
+      SMTP_PASSWORD: "",
     },
   },
 });

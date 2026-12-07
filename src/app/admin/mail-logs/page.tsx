@@ -1,19 +1,18 @@
 import Link from "next/link";
-import { staffUser } from "@/lib/session";
+import { adminUser } from "@/lib/session";
 import { db } from "@/lib/db";
 import { Shell } from "@/components/shell";
 import { timeLabel } from "@/lib/format";
-import { smtpConfigured } from "@/lib/mail";
+import { mailConfigured, mailTransportLabel } from "@/lib/mail-transport";
 export default async function MailLogs({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string>>;
 }) {
-  const actor = await staffUser();
+  await adminUser();
   const p = await searchParams;
   const failed = p.status === "error";
   const where = {
-    ...(actor.role === "ADMIN" ? {} : { actorId: actor.id }),
     ...(failed ? { status: "ERROR" } : {}),
   };
   const page = Math.max(
@@ -34,16 +33,15 @@ export default async function MailLogs({
     <Shell>
       <h1>Registro invii email</h1>
       <p className="help">
-        {actor.role === "ADMIN"
-          ? "Tutti gli invii del servizio."
-          : "Gli invii effettuati dal tuo account."}{" "}
-        Un invio accettato dal server SMTP non garantisce la consegna in
-        casella: verifica anche spam e notifiche di mancata consegna.
+        Tutti gli invii del servizio.{" "}
+        La presa in carico da parte del servizio email non garantisce la
+        consegna in casella: verifica anche spam e notifiche di mancata
+        consegna.
       </p>
-      {!smtpConfigured() && (
+      {!mailConfigured() && (
         <p className="notice">
-          SMTP non configurato. Imposta SMTP_HOST e SMTP_FROM nell’ambiente del
-          server, poi riavvia l’applicazione.
+          Invio email da configurare. Imposta SMTP_FROM e MAIL_TRANSPORT
+          nell’ambiente del server, poi riavvia l’applicazione.
         </p>
       )}
       <form className="toolbar">
@@ -90,7 +88,7 @@ export default async function MailLogs({
                       className={`status ${log.status === "SENT" ? "PAID" : "CANCELLED"}`}
                     >
                       {log.status === "SENT"
-                        ? "Accettata dal server SMTP"
+                        ? "Presa in carico dal servizio email"
                         : "Errore"}
                     </span>
                     {log.diagnostic && (
@@ -113,7 +111,12 @@ export default async function MailLogs({
         )}
       </div>
       <p className="help">
-        Errori frequenti: EAUTH / 535 = credenziali o autorizzazione;
+        Canale attuale: {mailTransportLabel()}. Con sendmail, ESENDMAIL indica
+        un errore del comando; ENOENT un percorso inesistente; EACCES un
+        problema di permessi. Consulta stderr e i log email di Enhance.
+      </p>
+      <p className="help">
+        Errori SMTP frequenti: EAUTH / 535 = credenziali o autorizzazione;
         ECONNECTION / ETIMEDOUT = host, porta o rete; errori di certificato =
         TLS; 550 / 553 = destinatario o mittente rifiutato. Il dettaglio è anche
         nei log Node.js con prefisso [mail]. Dopo aver corretto la

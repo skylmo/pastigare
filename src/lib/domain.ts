@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, ready } from "./db";
 import { billingSchema, billingError, readBilling } from "./billing";
 import { timeLabel } from "./format";
+import { NO_CHOICE, NO_CHOICE_LABEL } from "./meal-choices";
 export type Actor = {
   id: string;
   name: string;
@@ -293,7 +294,7 @@ export async function saveDraft(
           if (!optionId) continue;
           const category = day.categories.find((c) => c.id === categoryId),
             option = category?.options.find((o) => o.id === optionId);
-          if (!category || !option)
+          if (!category || (!option && optionId !== NO_CHOICE))
             throw new RuleError(
               "Scelta del menu non valida. Ricarica il menu.",
             );
@@ -301,7 +302,7 @@ export async function saveDraft(
             categoryId,
             optionId,
             categoryName: category.name,
-            optionName: option.name,
+            optionName: optionId === NO_CHOICE ? NO_CHOICE_LABEL : option!.name,
           });
         }
         total += day.price;
@@ -372,18 +373,19 @@ export async function submitBooking(
       for (const c of day.categories) {
         const selected = meal.choices.find((mc) => mc.categoryId === c.id);
         const option = c.options.find((o) => o.id === selected?.optionId);
-        if (c.required && !option)
+        const declined = selected?.optionId === NO_CHOICE;
+        if (c.required && !option && !declined)
           throw new RuleError(
             `Seleziona ${c.name.toLowerCase()} per ${meal.participant.name || "Atleta " + meal.participant.number} (${day.date}).`,
           );
-        if (selected && !option)
+        if (selected && !option && !declined)
           throw new RuleError("Il menu è cambiato. Salva nuovamente la bozza.");
-        if (option)
+        if (option || declined)
           choices.push({
             categoryId: c.id,
-            optionId: option.id,
+            optionId: declined ? NO_CHOICE : option!.id,
             categoryName: c.name,
-            optionName: option.name,
+            optionName: declined ? NO_CHOICE_LABEL : option!.name,
           });
       }
       if (
@@ -392,6 +394,10 @@ export async function submitBooking(
         )
       )
         throw new RuleError("Il menu è cambiato. Salva nuovamente la bozza.");
+      if (!choices.some((c) => c.optionId !== NO_CHOICE))
+        throw new RuleError(
+          `Scegli almeno un piatto per ${meal.participant.name || "Atleta " + meal.participant.number} (${day.date}), oppure togli la spunta a «Pasto previsto».`,
+        );
       await tx.mealChoice.deleteMany({ where: { mealId: meal.id } });
       await tx.meal.update({
         where: { id: meal.id },

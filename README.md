@@ -12,7 +12,11 @@ Prenotazioni pasti per società sportive, con PostgreSQL, tagliandi PDF, cucina 
 
 I controlli sugli eventi si applicano anche alle azioni del server, agli URL diretti, ai PDF, ai CSV e ai codici di ritiro. Riassegnare un evento toglie al precedente gestore l’accesso a ordini, menu, incassi e ritiri di quell’evento. Disattivare un gestore chiude le sue sessioni; l’admin mantiene l’accesso agli eventi per supporto e riassegnazione.
 
-Le società create da un gestore appartengono alla sua gestione. Un gestore vede anche le società associate ai propri eventi. Gli accessi vengono creati dallo staff: iscrizione autonoma disabilitata. Alla creazione della società viene inviata un’email con un link monouso, valido 24 ore, per scegliere la password. In **Società e accessi → Invia link password** è possibile reinviarlo; il nuovo link sostituisce il precedente. La password esistente resta valida fino all’utilizzo del link. Per account condivisi con eventi di altri gestori, password e disattivazione restano riservate all’admin.
+Le società create da un gestore appartengono alla sua gestione. Un gestore vede anche le società associate ai propri eventi. Da **Configurazione evento → Iscrizione autonoma delle società** lo staff copia il link pubblico dell’evento. Il referente può creare un accesso con nome società, referente, telefono, email e password, oppure usare **Ho già un accesso**: la società viene associata automaticamente all’evento. Le iscrizioni richiedono evento pubblicato, gestore attivo e scadenza non trascorsa. Le nuove società appartengono al gestore assegnato. L’API generica di signup resta disabilitata. Per rimuovere una società dall’evento, togliere la spunta in **Società associate** e salvare; gli ordini precedenti restano consultabili.
+
+Gli accessi possono essere creati anche dallo staff. In questo caso viene inviata un’email con un link monouso, valido 24 ore, per scegliere la password. In **Società e accessi → Invia link password** è possibile reinviarlo; il nuovo link sostituisce il precedente. La password esistente resta valida fino all’utilizzo del link. Per account condivisi con eventi di altri gestori, password e disattivazione restano riservate all’admin.
+
+Solo l’admin può **cancellare una società**: la conferma esplicita indica che verranno eliminati accesso, iscrizioni a tutti gli eventi, ordini, pagamenti e tagliandi. Solo l’admin può **cancellare un evento**, purché non abbia società associate né ordini storici; vengono eliminati anche giornate, menu e logo. Entrambe le cancellazioni sono atomiche e registrate nell’audit. La migrazione `202610080002_event_registration` assegna un token di iscrizione univoco anche agli eventi esistenti: applicarla con `npm run db:migrate` prima di avviare questa versione.
 
 ## Sviluppo locale
 
@@ -39,7 +43,9 @@ La lunghezza minima delle password è 8 caratteri per admin, gestori, società, 
 | `DATABASE_URL` | URL PostgreSQL, per esempio `postgresql://utente:password@localhost:5432/pastigare?schema=public`. Codificare eventuali caratteri speciali della password nell’URL. |
 | `BETTER_AUTH_URL` | URL pubblico esatto dell’applicazione. |
 | `BETTER_AUTH_SECRET` | Segreto casuale di almeno 32 caratteri, esterno a Git. |
-| `SMTP_HOST`, `SMTP_FROM` | Abilitano le email di accesso alla società e l’invio esplicito dei tagliandi. |
+| `MAIL_TRANSPORT`, `SENDMAIL_PATH` | Canale di invio: `sendmail` (predefinito) o `smtp`. Percorso predefinito `/usr/sbin/sendmail`. |
+| `SMTP_FROM` | Mittente autorizzato per il sito; necessario per entrambi i canali. |
+| `SMTP_HOST` | Server di invio quando `MAIL_TRANSPORT=smtp`. |
 | `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` | Configurazione del server SMTP. |
 
 Per generare il segreto: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
@@ -120,3 +126,20 @@ Non sono previsti pagamenti online, rimborsi, sincronizzazione offline o più re
 - Gli errori sono anche nei log del processo Node.js con prefisso `[mail]` e lo stesso riferimento; se il registro database non è disponibile, il log del processo rimane consultabile. Password, token e contenuto delle email non vengono registrati. `SENT` significa accettata dal server SMTP: eventuali rimbalzi successivi e spam vanno verificati presso il servizio email.
 - In **Configurazione evento → Logo dell’evento**, admin e gestore assegnato caricano/sostituiscono/rimuovono un PNG o JPEG, massimo 512 KB e 4096 × 4096 pixel. Creare prima l’evento. Il logo compare nel contesto evento e nelle pagine degli ordini delle società. È salvato nel database e incluso nei backup PostgreSQL; non modifica i PDF dei tagliandi.
 - Aggiornamento: pubblicare il nuovo pacchetto, eseguire **`node manage.cjs migrate`** (oppure `npm run db:migrate` in sviluppo), quindi riavviare. La migrazione aggiunge `Event.logo` e la tabella `MailLog` senza eliminare dati.
+
+
+## Invio tramite sendmail del sito Enhance
+
+Il canale predefinito è ora `sendmail`, lo stesso verificato sul sito. Nel `.env` del server impostare:
+
+```dotenv
+MAIL_TRANSPORT=sendmail
+SENDMAIL_PATH="/usr/sbin/sendmail"
+SMTP_FROM="My Food <mittente@dominio-del-sito.it>"
+```
+
+Usare il mittente consentito per il sito e già provato con successo. SMTP_HOST, SMTP_USER e SMTP_PASSWORD non vengono usati in questo canale. Il sito deve avere il servizio email di Enhance configurato e sendmail disponibile per l’utente dell’app. Dopo aver caricato il nuovo pacchetto e modificato il `.env`, riavviare l’app Node.js. Se sono già state applicate le migrazioni per logo e registro email, questo cambio di canale non aggiunge migrazioni.
+
+Il comando usa `-i -f <mittente> <destinatari>`, con timeout di 20 secondi. I messaggi MIME mantengono i PDF allegati. Codice di uscita non zero, stderr, errori di esecuzione e timeout vengono registrati nel Registro invii email e nei log Node.js; contenuti delle email e token non vengono stampati. Presa in carico significa accettazione da parte di sendmail, non consegna finale: controllare eventuali rimbalzi nei log email di Enhance.
+
+Per usare un server SMTP esterno (per esempio in sviluppo Windows), impostare `MAIL_TRANSPORT=smtp` e i parametri SMTP del provider. Non è previsto un tentativo automatico sul secondo canale dopo un errore, per evitare invii duplicati. La cartella degli script di prova è stata eliminata.

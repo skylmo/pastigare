@@ -70,3 +70,20 @@ Sono stati forniti accessi web al sito di prova, utilizzati per riprodurre il pr
 - Backup PostgreSQL e ripristino collaudati nel container locale su database temporanei: dati conservati, archivio precedente mantenuto e file temporaneo rimosso in caso di errore.
 - Schermate desktop/mobile di Gestori, assegnazione evento, impostazioni gestore e Pagamento ricevuto in `artifacts/screenshots`. Controlli di overflow a 390px passati. Il reviewer UI ha segnalato un selettore evento incoerente dopo redirect; corretto con key dell’evento e regressione browser. Verdetto finale: `ship`, nessun problema materiale aperto.
 - Aggiornati README, PRODUCT, paragrafi pertinenti di DESIGN e installazione/backup PostgreSQL. Il drift preesistente dei metadati della skill grafica non è stato riparato fuori richiesta.
+
+## Verifiche dell’8 ottobre 2026 — iscrizione autonoma e cancellazioni
+
+- Suite di dominio: 29/29 test passati su schemi PostgreSQL temporanei. Verificati link valido/non valido, email duplicate, accesso esistente, ruolo società, accessi disattivati, evento chiuso/scaduto, rimozione associazioni, permessi admin e cancellazione completa di società con ordini pagati e tagliandi. Gli eventi con associazioni o ordini storici non possono essere cancellati.
+- Suite browser finale: 9/9 scenari passati, inclusi registrazione pubblica, accesso con credenziali esistenti, rimozione dal gestore, cancellazione società con invalidazione sessione e cancellazione evento senza associazioni. Verificata anche la disabilitazione della signup API generica.
+- Corretto il redirect server dopo la cancellazione evento: evita di aggiornare la pagina dell’evento ormai eliminato. Corretto il pulsante Mostra nella pagina pubblica, che riduceva eccessivamente il campo password; controllo geometrico desktop/mobile e screenshot finali superati.
+- Corretto il test SMTP per usare lo stesso import Nodemailer dell’applicazione: import dinamico ESM e import statico CJS caricavano due moduli distinti, impedendo al mock di intercettare l’invio. Il test ora verifica accettazione, errore, registro e rimozione dei segreti senza connessioni SMTP esterne.
+- Build di produzione e TypeScript passati. Migrazioni `202610080001_access_mail_event_logo` e `202610080002_event_registration` applicate con successo al database locale `pastigare`. Nessun deploy eseguito.
+- Screenshot di registrazione e configurazione evento, desktop e mobile, in `artifacts/screenshots/registration-*.png`.
+
+## Verifiche del 9 ottobre 2026 — Nessuna scelta
+
+- Aggiunta rinuncia esplicita per ogni portata, distinta dalla selezione mancante; prezzo per giornata invariato. Almeno un piatto effettivo richiesto all’invio. Rinunce conservate nei dettagli e tagliandi, escluse dalle quantità cucina.
+- Aggiunti test di dominio per solo primo, persistenza delle rinunce, prezzo pieno, quantità cucina prima/dopo il pagamento, tagliando, tutte le portate rinunciate e categoria inesistente. Aggiornato il flusso browser per solo primo e persistenza dopo ricaricamento.
+- TypeScript e formattazione dei file coinvolti superati. Build standalone completata con `next build --webpack` fuori dal sandbox; Turbopack nel sandbox non riusciva a creare le junction e il packaging webpack nel sandbox incontrava EPERM.
+- `npm test` tentato anche fuori dal sandbox: PostgreSQL localhost:5432 non raggiungibile, quindi i test di dominio non hanno eseguito gli scenari. I tre test senza database sono passati. Collaudo browser e visivo non eseguito perché richiede lo stesso database; resta da completare quando sarà disponibile.
+- Nessuna migrazione necessaria per questa modifica. Nessun deploy o nuovo archivio release eseguito.

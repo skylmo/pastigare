@@ -56,3 +56,20 @@ Lo script legge `DATABASE_URL` dall’ambiente o dal `.env` accanto allo script.
 Installare il cron d’esempio come utente del servizio e conservare copie anche fuori dal server. Il backup della cartella applicativa non include il database PostgreSQL.
 
 Ripristinare su un database vuoto con `pg_restore --dbname=<URL-libpq-destinazione> --no-owner --no-acl --exit-on-error backup.dump`. Rimuovere `?schema=...` dall’URL usato con i client PostgreSQL: quel parametro appartiene a Prisma. Configurare `PGPASSWORD` o `.pgpass` per non inserire la password nella riga di comando. Conservare codice e database della stessa versione.
+
+
+## Invio tramite sendmail del sito Enhance
+
+Il canale predefinito è ora `sendmail`, lo stesso verificato sul sito. Nel `.env` del server impostare:
+
+```dotenv
+MAIL_TRANSPORT=sendmail
+SENDMAIL_PATH="/usr/sbin/sendmail"
+SMTP_FROM="My Food <mittente@dominio-del-sito.it>"
+```
+
+Usare il mittente consentito per il sito e già provato con successo. SMTP_HOST, SMTP_USER e SMTP_PASSWORD non vengono usati in questo canale. Il sito deve avere il servizio email di Enhance configurato e sendmail disponibile per l’utente dell’app. Dopo aver caricato il nuovo pacchetto e modificato il `.env`, riavviare l’app Node.js. Se sono già state applicate le migrazioni per logo e registro email, questo cambio di canale non aggiunge migrazioni.
+
+Il comando usa `-i -f <mittente> <destinatari>`, con timeout di 20 secondi. I messaggi MIME mantengono i PDF allegati. Codice di uscita non zero, stderr, errori di esecuzione e timeout vengono registrati nel Registro invii email e nei log Node.js; contenuti delle email e token non vengono stampati. Presa in carico significa accettazione da parte di sendmail, non consegna finale: controllare eventuali rimbalzi nei log email di Enhance.
+
+Per usare un server SMTP esterno (per esempio in sviluppo Windows), impostare `MAIL_TRANSPORT=smtp` e i parametri SMTP del provider. Non è previsto un tentativo automatico sul secondo canale dopo un errore, per evitare invii duplicati. La cartella degli script di prova è stata eliminata.

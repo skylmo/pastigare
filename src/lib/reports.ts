@@ -1,5 +1,6 @@
 import { db, ready } from "./db";
 import { Actor, requireStaff, eventScope, bookingInclude } from "./domain";
+import { NO_CHOICE } from "./meal-choices";
 export function courseOrder(name: string) {
   const index = ["primo", "secondo", "contorno", "dolce"].indexOf(
     name.toLowerCase(),
@@ -45,6 +46,7 @@ export async function report(
   >();
   for (const m of kitchen)
     for (const c of m.choices) {
+      if (c.optionId === NO_CHOICE) continue;
       const key = JSON.stringify([
         m.dayId,
         m.booking.societyId,

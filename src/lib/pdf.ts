@@ -5,6 +5,7 @@ import path from "node:path";
 import { FullBooking } from "./domain";
 import { dateLabel, timeLabel } from "./format";
 import { report } from "./reports";
+import { mealChoiceLabel } from "./meal-choices";
 let fontBytes: Promise<Buffer> | undefined;
 async function document() {
   const doc = await PDFDocument.create();
@@ -113,7 +114,7 @@ export async function ticketPdf(
         text: m.participant.name || "Atleta " + m.participant.number,
         strong: true,
       },
-      ...choices.map((c) => ({ text: c.optionName, strong: false })),
+      ...choices.map((c) => ({ text: mealChoiceLabel(c), strong: false })),
       ...(m.notes ? [{ text: "Note: " + m.notes, strong: true }] : []),
     ];
     let size = 10;

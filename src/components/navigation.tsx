@@ -33,7 +33,6 @@ export function Navigation({
         ["/admin/kitchen", "Cucina"],
         ["/admin/pickup", "Ritiro pasti"],
         ["/admin/settings", "Menu e società"],
-        ["/admin/mail-logs", "Registro invii email"],
         ["/admin/settings?section=societies", "Società e accessi"],
       ];
   return (

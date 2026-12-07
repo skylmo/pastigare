@@ -7,6 +7,7 @@ import { DraftInput } from "@/lib/domain";
 import { saveDraftAction, operationAction } from "@/app/actions";
 import { ActionForm, Hidden } from "./forms";
 import { dateLabel, money, countLabel } from "@/lib/format";
+import { NO_CHOICE, NO_CHOICE_LABEL } from "@/lib/meal-choices";
 type Day = {
   id: string;
   date: string;
@@ -96,6 +97,11 @@ export function BookingEditor({
           {countLabel(data.participants.length, "partecipante", "partecipanti")}
         </span>
       </div>
+      <p className="muted" id="meal-choice-help">
+        Puoi rinunciare a una o più portate scegliendo «Nessuna scelta». Il
+        prezzo del pasto rimane invariato. Scegli almeno un piatto per ogni
+        pasto previsto.
+      </p>
       <div className="toolbar editor-toolbar">
         <label>
           Giornata
@@ -168,6 +174,7 @@ export function BookingEditor({
                       {!c.required ? " (facoltativo)" : ""}
                       <select
                         aria-label={`${c.name} atleta ${number}`}
+                        aria-describedby="meal-choice-help"
                         value={meal.choices[c.id] || ""}
                         onChange={(e) =>
                           update(index, (x) => ({
@@ -187,6 +194,7 @@ export function BookingEditor({
                         }
                       >
                         <option value="">Seleziona</option>
+                        <option value={NO_CHOICE}>{NO_CHOICE_LABEL}</option>
                         {c.options.map((o) => (
                           <option key={o.id} value={o.id}>
                             {o.name}

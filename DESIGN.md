@@ -235,3 +235,6 @@ Le nuove funzioni mantengono la direzione A / Petrolio e il modo Operate. In Soc
 **Registro invii email** riusa Shell, icona lineare della busta, barra filtro, tabella adattiva, stati testuali e paginazione. Codice/risposta SMTP e riferimento sono leggibili e spezzabili anche su telefono. L’admin vede tutti gli invii, il gestore quelli del proprio account.
 
 **Logo dell’evento** è una sezione della configurazione, accessibile a admin e gestore assegnato. Input file nativo con etichetta/aiuto collegati, anteprima del logo salvato e azioni esplicite Carica/Sostituisci/Rimuovi. Nel contesto evento e nei titoli delle società l’immagine conserva le proporzioni con object-fit: contain (96 × 64 px); anteprima 180 × 100 px. Testo alternativo con il nome evento. Il logo è servito attraverso una rotta autenticata.
+
+
+Invio Enhance verificato e integrato: canale predefinito `sendmail` del sito (`/usr/sbin/sendmail`), mittente in `SMTP_FROM`, PDF MIME conservati. `MAIL_TRANSPORT=smtp` seleziona il canale esterno. Le diciture dell’interfaccia descrivono la presa in carico da parte del servizio email e gli errori del canale selezionato, incluso stderr e codice di uscita per sendmail. Eliminati gli script di prova temporanei.

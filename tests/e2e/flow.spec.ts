@@ -36,9 +36,11 @@ test("società → invio → bonifico → PDF → ritiro; desktop e telefono", a
   await s
     .getByLabel("Primo atleta 1", { exact: true })
     .selectOption({ label: "Pasta al pomodoro" });
-  await s
-    .getByLabel("Secondo atleta 1", { exact: true })
-    .selectOption({ label: "Pollo con patate" });
+  for (const course of ["Secondo", "Contorno", "Dolce"])
+    await s
+      .getByLabel(`${course} atleta 1`, { exact: true })
+      .selectOption({ label: "Nessuna scelta" });
+  await expect(s.getByText("Totale ordine:")).toContainText("12,00");
   await s
     .getByLabel("Note alimentari atleta 1")
     .fill("Intolleranza al lattosio");
@@ -66,6 +68,11 @@ test("società → invio → bonifico → PDF → ritiro; desktop e telefono", a
   await expect(s.getByLabel("Note alimentari atleta 1")).toHaveValue(
     "Intolleranza al lattosio",
   );
+  for (const course of ["Secondo", "Contorno", "Dolce"])
+    await expect(
+      s.getByLabel(`${course} atleta 1`, { exact: true }),
+    ).toHaveValue("__no_choice__");
+  await expect(s.getByText("Totale ordine:")).toContainText("12,00");
   await s.screenshot({
     path: "artifacts/screenshots/booking-desktop.png",
     fullPage: true,
@@ -117,6 +124,9 @@ test("società → invio → bonifico → PDF → ritiro; desktop e telefono", a
   await s.reload();
   await expect(
     s.getByRole("heading", { name: "Tagliandi", exact: true }),
+  ).toBeVisible();
+  await expect(
+    s.locator(".ticket").getByText("Secondo: Nessuna scelta", { exact: true }),
   ).toBeVisible();
   const response = await s.request.get(`/api/bookings/${id}/tickets`);
   expect(response.status()).toBe(200);
@@ -397,14 +407,20 @@ test("POS in sede: emissione, email da configurare e saldo successivo", async ({
   await staff.close();
 });
 
-test("iscrizione disabilitata anche tramite URL e API", async ({ page }) => {
+test("iscrizione richiede un link evento valido e API generica disabilitata", async ({
+  page,
+}) => {
   await page.goto("/login");
   await expect(page.getByRole("link", { name: "Iscriviti" })).toHaveCount(0);
   await expect(
-    page.getByText("Per ottenere un account, contatta il gestore."),
+    page.getByText(
+      "Per iscrivere la tua società, richiedi il link dell’evento al gestore.",
+    ),
   ).toBeVisible();
   await page.goto("/register");
-  await expect(page).toHaveURL(/\/login$/);
+  await expect(
+    page.getByRole("alert").filter({ hasText: "Iscrizioni non disponibili" }),
+  ).toContainText("Iscrizioni non disponibili");
   const response = await page.request.post("/api/auth/sign-up/email", {
     data: {
       name: "Nuova società",
@@ -413,4 +429,144 @@ test("iscrizione disabilitata anche tramite URL e API", async ({ page }) => {
     },
   });
   expect(response.ok()).toBeFalsy();
+});
+
+test("link evento, iscrizione autonoma, accesso esistente e cancellazione società", async ({
+  browser,
+}) => {
+  const staffContext = await browser.newContext();
+  const societyContext = await browser.newContext();
+  const manager = await staffContext.newPage();
+  const society = await societyContext.newPage();
+  manager.on("dialog", (dialog) => dialog.accept());
+  await login(manager, "gestore@example.test");
+  await manager.goto("/admin/settings");
+  const link = await manager
+    .getByLabel("Link di iscrizione all’evento", { exact: true })
+    .inputValue();
+  await expect(
+    manager.getByRole("button", { name: "Cancella evento", exact: true }),
+  ).toHaveCount(0);
+  await manager.screenshot({
+    path: "artifacts/screenshots/registration-settings-desktop.png",
+    fullPage: true,
+  });
+  await manager.setViewportSize({ width: 390, height: 844 });
+  await manager.screenshot({
+    path: "artifacts/screenshots/registration-settings-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await manager.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await society.setExtraHTTPHeaders({
+    "x-real-ip": "registration-" + Date.now(),
+  });
+  await society.goto(link);
+  const name = "Società autonoma " + Date.now();
+  const email = `autonoma-${Date.now()}@example.test`;
+  await society.getByLabel("Nome società", { exact: true }).fill(name);
+  await society
+    .getByLabel("Nome e cognome referente")
+    .fill("Referente autonomo");
+  await society.getByLabel("Telefono", { exact: true }).fill("3331234567");
+  await society.getByLabel("Email di accesso").fill(email);
+  await society
+    .getByLabel("Password", { exact: true })
+    .fill("Test-PastiGare-2026!");
+  await society.getByLabel("Conferma password").fill("Test-PastiGare-2026!");
+  expect(
+    await society
+      .getByLabel("Password", { exact: true })
+      .evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeGreaterThan(180);
+  await society.screenshot({
+    path: "artifacts/screenshots/registration-desktop.png",
+    fullPage: true,
+  });
+  await society.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await society
+      .getByLabel("Password", { exact: true })
+      .evaluate((el) => el.getBoundingClientRect().width),
+  ).toBeGreaterThan(180);
+  await society.screenshot({
+    path: "artifacts/screenshots/registration-mobile.png",
+    fullPage: true,
+  });
+  expect(
+    await society.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await society
+    .getByRole("button", { name: "Crea accesso e iscrivi la società" })
+    .click();
+  await expect(society).toHaveURL(/login\?registered=1/);
+  await manager.reload();
+  await expect(manager.getByLabel(name, { exact: true })).toBeChecked();
+  await manager.getByLabel(name, { exact: true }).uncheck();
+  await manager
+    .getByRole("button", { name: "Salva società associate" })
+    .click();
+  await expect(manager.getByRole("status")).toContainText(
+    "Operazione completata",
+  );
+  await society.goto(link + "&existing=1");
+  await society.getByLabel("Email di accesso").fill(email);
+  await society
+    .getByLabel("Password", { exact: true })
+    .fill("Test-PastiGare-2026!");
+  await society
+    .getByRole("button", { name: "Accedi e iscrivi la società" })
+    .click();
+  await expect(society).toHaveURL(/\/$/);
+  await expect(
+    society.getByRole("button", { name: "Crea prenotazione" }),
+  ).toBeVisible();
+  await manager.reload();
+  await expect(manager.getByLabel(name, { exact: true })).toBeChecked();
+  const adminContext = await browser.newContext();
+  const admin = await adminContext.newPage();
+  admin.on("dialog", (dialog) => dialog.accept());
+  await login(admin, "admin@example.test");
+  await admin.goto("/admin/settings?section=societies");
+  const row = admin.getByRole("row").filter({ hasText: email });
+  await row
+    .getByRole("button", { name: "Cancella società", exact: true })
+    .click();
+  await expect(row).toHaveCount(0);
+  await society.reload();
+  await expect(society).toHaveURL(/login/);
+  await admin.goto("/admin/settings");
+  await expect(
+    admin.getByRole("button", { name: "Cancella evento", exact: true }),
+  ).toBeDisabled();
+  await admin.goto("/admin/settings?event=new");
+  const eventName = "Evento da cancellare " + Date.now();
+  await admin.getByLabel("Nome evento").fill(eventName);
+  await admin
+    .getByLabel("Gestore assegnato")
+    .selectOption({ label: "Gestore demo · gestore@example.test" });
+  await admin
+    .getByLabel("Scadenza prenotazioni (ora italiana)")
+    .fill(
+      new Date(Date.now() + 86400000 * 10).toISOString().slice(0, 10) +
+        "T23:00",
+    );
+  await admin.getByRole("button", { name: "Crea evento pubblicato" }).click();
+  await expect(admin).toHaveURL(/event=(?!new)[^&]+/);
+  await expect(
+    admin.getByRole("button", { name: "Cancella evento", exact: true }),
+  ).toBeEnabled();
+  await admin
+    .getByRole("button", { name: "Cancella evento", exact: true })
+    .click();
+  await expect(admin).toHaveURL(/\/admin\/events$/);
+  await expect(admin.getByText(eventName, { exact: true })).toHaveCount(0);
+  await adminContext.close();
+  await societyContext.close();
+  await staffContext.close();
 });

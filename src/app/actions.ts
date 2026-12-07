@@ -80,6 +80,46 @@ export async function loginAction(
 export async function logoutAction() {
   await auth.api.signOut({ headers: await headers() });
 }
+export async function eventRegistrationAction(_: ActionResult, f: FormData) {
+  return result(async () => {
+    const h = await headers();
+    limit("register:" + (h.get("x-real-ip") || "local"), 5);
+    const registration = await import("@/lib/event-registration");
+    const token = String(f.get("token") || "");
+    await registration.getRegistrationEvent(token);
+    const session = await auth.api.getSession({ headers: h });
+    if (session) {
+      await registration.joinEvent(await currentUser(true), token);
+      return "/";
+    }
+    if (f.get("op") === "create") {
+      if (f.get("password") !== f.get("confirm"))
+        throw new Error("Le password non coincidono.");
+      await registration.registerSocietyForEvent(token, Object.fromEntries(f));
+      return "/login?registered=1";
+    }
+    const signedIn = await auth.api.signInEmail({
+      body: {
+        email: String(f.get("email") || "")
+          .trim()
+          .toLowerCase(),
+        password: String(f.get("password") || ""),
+      },
+      headers: h,
+    });
+    const user = await import("@/lib/db").then(({ db }) =>
+      db.user.findUniqueOrThrow({ where: { id: signedIn.user.id } }),
+    );
+    await registration.joinEvent(user, token);
+    return "/";
+  });
+}
+export async function deleteEventAction(_: ActionResult, f: FormData) {
+  return result(async () => {
+    await settings.deleteEvent(await adminUser(), String(f.get("eventId")));
+    return "/admin/events";
+  }, true);
+}
 export async function activateAction(_: ActionResult, f: FormData) {
   return result(async () => {
     const h = await headers();
@@ -194,7 +234,7 @@ export async function societyAction(_: ActionResult, f: FormData) {
           );
           delivery = {
             ok: false,
-            message: `Email di accesso non inviata. Consulta il Registro invii email (riferimento ${logId}) e usa Invia link password dalla società creata.`,
+            message: `Email di accesso non inviata. Il dettaglio è disponibile all'amministratore nel Registro invii email (riferimento ${logId}). Dopo la verifica, usa Invia link password dalla società creata.`,
           };
         }
         break;
@@ -221,7 +261,7 @@ export async function societyAction(_: ActionResult, f: FormData) {
           );
           delivery = {
             ok: false,
-            message: `Email di accesso non inviata. Consulta il Registro invii email (riferimento ${logId}).`,
+            message: `Email di accesso non inviata. Il dettaglio è disponibile all'amministratore nel Registro invii email (riferimento ${logId}).`,
           };
         }
         break;
@@ -246,6 +286,9 @@ export async function societyAction(_: ActionResult, f: FormData) {
           String(f.get("id")),
           String(f.get("managerId") || ""),
         );
+        break;
+      case "delete":
+        await settings.deleteSociety(a, String(f.get("id")));
         break;
       default:
         throw new Error("Operazione non valida.");
@@ -361,7 +404,7 @@ export async function emailAction(
     );
     return {
       ok: false,
-      message: `Invio non disponibile. Consulta il Registro invii email (riferimento ${logId}).`,
+      message: `Invio non disponibile. Il dettaglio è disponibile all'amministratore nel Registro invii email (riferimento ${logId}).`,
     };
   }
 }

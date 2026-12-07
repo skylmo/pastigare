@@ -277,6 +277,53 @@ function validateManagedPassword(password: string) {
   if (password.length < 8 || password.length > 128)
     throw new RuleError("Scegli una password da 8 a 128 caratteri.");
 }
+export async function deleteSociety(a: Actor, id: string) {
+  requireAdmin(a);
+  return transaction(async (tx) => {
+    const society = await tx.society.findUnique({ where: { id } });
+    if (!society) throw new RuleError("Società non disponibile.");
+    const bookingIds = (
+      await tx.booking.findMany({
+        where: { societyId: id },
+        select: { id: true },
+      })
+    ).map((b) => b.id);
+    await tx.ticket.deleteMany({
+      where: { meal: { bookingId: { in: bookingIds } } },
+    });
+    await tx.meal.deleteMany({ where: { bookingId: { in: bookingIds } } });
+    await tx.participant.deleteMany({
+      where: { bookingId: { in: bookingIds } },
+    });
+    await tx.paymentConfirmation.deleteMany({
+      where: { bookingId: { in: bookingIds } },
+    });
+    await tx.booking.deleteMany({ where: { societyId: id } });
+    await tx.user.deleteMany({ where: { societyId: id, role: "SOCIETY" } });
+    await tx.society.delete({ where: { id } });
+    await audit(tx, a, "SOCIETA_CANCELLATA", id, {
+      name: society.name,
+      bookingIds,
+    });
+  });
+}
+export async function deleteEvent(a: Actor, id: string) {
+  requireAdmin(a);
+  return transaction(async (tx) => {
+    const event = await requireEventAccess(tx, a, id);
+    if (await tx.eventSociety.count({ where: { eventId: id } }))
+      throw new RuleError(
+        "Rimuovi le società associate prima di cancellare l’evento.",
+      );
+    if (await tx.booking.count({ where: { eventId: id } }))
+      throw new RuleError(
+        "L’evento contiene ordini storici e non può essere cancellato. Puoi disabilitarlo.",
+      );
+    await tx.eventDay.deleteMany({ where: { eventId: id } });
+    await tx.event.delete({ where: { id } });
+    await audit(tx, a, "EVENTO_CANCELLATO", id, { name: event.name });
+  });
+}
 export async function resetSocietyPassword(
   a: Actor,
   userId: string,

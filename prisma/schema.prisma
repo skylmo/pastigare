@@ -90,6 +90,7 @@ model Society {
   events EventSociety[]
 }
 model Event {
+  registrationToken String @unique @default(uuid())
   logo String?
   managerId String?
   manager User? @relation("EventManager", fields: [managerId], references: [id])

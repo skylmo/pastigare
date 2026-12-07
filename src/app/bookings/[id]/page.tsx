@@ -3,11 +3,12 @@ import { readBilling } from "@/lib/billing";
 import { notFound } from "next/navigation";
 import { currentUser } from "@/lib/session";
 import { getBooking } from "@/lib/domain";
+import { mealChoiceLabel } from "@/lib/meal-choices";
 import { db } from "@/lib/db";
 import { Shell } from "@/components/shell";
 import { ActionForm, Hidden } from "@/components/forms";
 import { BookingEditor } from "@/components/booking-editor";
-import { smtpConfigured } from "@/lib/mail";
+import { mailConfigured, mailTransportLabel } from "@/lib/mail-transport";
 import { operationAction, emailAction } from "@/app/actions";
 import {
   money,
@@ -357,17 +358,19 @@ export default async function BookingPage({
                   ? "Ultimo invio: " + timeLabel(b.notificationSentAt)
                   : "Email non ancora inviata."}
               </p>
-              {!smtpConfigured() && (
+              {!mailConfigured() && (
                 <p className="notice">
-                  SMTP da configurare. Puoi già scaricare i tagliandi.
+                  Invio email da configurare. Puoi già scaricare i tagliandi.
                 </p>
               )}
-              <p>
-                <Link href="/admin/mail-logs">Registro invii email</Link>
-              </p>
+              {a.role === "ADMIN" && (
+                <p>
+                  <Link href="/admin/mail-logs">Registro invii email</Link>
+                </p>
+              )}
               <ActionForm action={emailAction}>
                 <Hidden name="id" value={b.id} />
-                <button disabled={!smtpConfigured()}>
+                <button disabled={!mailConfigured()}>
                   Invia email e tagliandi
                 </button>
               </ActionForm>
@@ -433,7 +436,7 @@ export default async function BookingPage({
             <p key={m.id}>
               {dateLabel(m.day.date)} ·{" "}
               {m.participant.name || "Atleta " + m.participant.number}:{" "}
-              {m.choices.map((c) => c.optionName).join(", ")}
+              {m.choices.map(mealChoiceLabel).join(", ")}
               {m.notes && <strong> · Note: {m.notes}</strong>}
             </p>
           ))}

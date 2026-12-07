@@ -7,13 +7,16 @@ import { db } from "@/lib/db";
 import { Shell } from "@/components/shell";
 import { ActionForm, Hidden } from "@/components/forms";
 import { DayEditor } from "@/components/day-editor";
+import { PersistentDetails } from "@/components/persistent-details";
 import { PasswordField } from "@/components/password-field";
+import { RegistrationLink } from "@/components/registration-link";
 import {
   eventAction,
   eventSocietiesAction,
   eventBankAction,
   eventLogoAction,
   societyAction,
+  deleteEventAction,
 } from "@/app/actions";
 import { dateLabel, utcToRomeInput, money, countLabel } from "@/lib/format";
 export default async function Settings({
@@ -32,6 +35,7 @@ export default async function Settings({
       include: {
         manager: true,
         societies: true,
+        _count: { select: { bookings: true } },
         days: {
           orderBy: { date: "asc" },
           include: {
@@ -46,7 +50,11 @@ export default async function Settings({
     db.society.findMany({
       where: societyScope(actor),
       orderBy: { name: "asc" },
-      include: { user: true, events: { include: { event: true } } },
+      include: {
+        user: true,
+        events: { include: { event: true } },
+        _count: { select: { bookings: true } },
+      },
     }),
     admin
       ? db.user.findMany({
@@ -111,6 +119,35 @@ export default async function Settings({
       )}
       {section === "events" ? (
         <>
+          {event && (
+            <section className="panel">
+              <h2>Iscrizione autonoma delle società</h2>
+              <p>
+                Invia questo link alle società: potranno creare il proprio
+                accesso e iscriversi direttamente a {event.name}, oppure usare
+                un accesso esistente.
+              </p>
+              {process.env.BETTER_AUTH_URL ? (
+                <RegistrationLink
+                  url={new URL(
+                    `/register?token=${encodeURIComponent(event.registrationToken)}`,
+                    process.env.BETTER_AUTH_URL,
+                  ).toString()}
+                />
+              ) : (
+                <p className="error">
+                  Configura BETTER_AUTH_URL con l’indirizzo pubblico del sito
+                  per ottenere il link.
+                </p>
+              )}
+              <p className="help">
+                Il link funziona quando l’evento è pubblicato, il gestore è
+                attivo e la scadenza delle prenotazioni non è trascorsa. Per
+                rimuovere una società dall’evento, togli la spunta in Società
+                associate e salva. Gli ordini precedenti restano consultabili.
+              </p>
+            </section>
+          )}
           <div className="section-head">
             <h2>
               {event?.name || (admin ? "Nuovo evento" : "Eventi assegnati")}
@@ -390,6 +427,29 @@ export default async function Settings({
               </ActionForm>
             </details>
           )}
+          {admin && event && (
+            <section className="panel">
+              <h2>Cancella evento</h2>
+              <p className="help">
+                Puoi cancellare l’evento solo se non ha società associate né
+                ordini storici. Verranno eliminati anche giornate, menu e logo.
+              </p>
+              <ActionForm
+                action={deleteEventAction}
+                confirm={`Cancellare definitivamente l’evento ${event.name}, incluse giornate, menu e logo?`}
+              >
+                <Hidden name="eventId" value={event.id} />
+                <button
+                  className="danger"
+                  disabled={
+                    event.societies.length > 0 || event._count.bookings > 0
+                  }
+                >
+                  Cancella evento
+                </button>
+              </ActionForm>
+            </section>
+          )}
           {!admin && !event && (
             <p className="empty">
               Nessun evento assegnato. L’admin può assegnarti un evento.
@@ -537,9 +597,9 @@ export default async function Settings({
               {societies.filter((s) => s.active).length} società attive
             </span>
           </div>
-          <details
+          <PersistentDetails
             className="panel create-society"
-            open={societies.length === 0}
+            initialOpen={societies.length === 0}
           >
             <summary>Aggiungi società</summary>
             <ActionForm action={societyAction}>
@@ -570,7 +630,7 @@ export default async function Settings({
                 <button>Crea società</button>
               </div>
             </ActionForm>
-          </details>
+          </PersistentDetails>
           <div className="table-wrap">
             <table className="mobile-table">
               <thead>
@@ -600,6 +660,16 @@ export default async function Settings({
                       <span className="muted">{s.email}</span>
                     </td>
                     <td>
+                      {admin && (
+                        <ActionForm
+                          action={societyAction}
+                          confirm={`Cancellare definitivamente ${s.name}? Saranno eliminati l’accesso, le iscrizioni a tutti gli eventi e ${s._count.bookings} ordini con pagamenti e tagliandi. L’operazione non è annullabile.`}
+                        >
+                          <Hidden name="op" value="delete" />
+                          <Hidden name="id" value={s.id} />
+                          <button className="danger">Cancella società</button>
+                        </ActionForm>
+                      )}
                       {s.user &&
                         s.active &&
                         s.user.active &&

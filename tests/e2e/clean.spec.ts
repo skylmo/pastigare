@@ -63,8 +63,20 @@ test("database pulito: società → evento pubblicato → menu → partecipanti 
   await expect(
     a.getByRole("heading", { name: "Registro invii email" }),
   ).toBeVisible();
-  await expect(a.getByText("Link password", { exact: true })).toBeVisible();
-  await expect(a.getByText(/SMTP non configurato: impostare/)).toBeVisible();
+  await expect(a.getByRole("cell", { name: "Link password societa@example.test", exact: true })).toBeVisible();
+  await expect(a.getByText(/Email non configurate: impostare/)).toBeVisible();
+  const manager = await browser.newContext();
+  const m = await manager.newPage();
+  await m.goto("/login");
+  await m.getByLabel("Email", { exact: true }).fill("gestore@example.test");
+  await m.getByLabel("Password", { exact: true }).fill("Test-PastiGare-2026!");
+  await m.getByRole("button", { name: "Accedi", exact: true }).click();
+  await expect(m).toHaveURL(/\/admin$/);
+  await expect(m.getByRole("link", { name: "Registro invii email", exact: true })).toHaveCount(0);
+  await m.goto("/admin/mail-logs");
+  await expect(m).toHaveURL(/\/admin$/);
+  await expect(m.getByRole("heading", { name: "Registro invii email" })).toHaveCount(0);
+  await manager.close();
   await a.setViewportSize({ width: 1536, height: 1024 });
   await a.screenshot({
     path: "artifacts/screenshots/mail-logs-desktop.png",

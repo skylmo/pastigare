@@ -9,12 +9,18 @@ import {
   dropTestDatabase,
 } from "./postgres";
 import { randomUUID } from "node:crypto";
+import nodemailer from "nodemailer";
+import { NO_CHOICE, mealChoiceLabel } from "../src/lib/meal-choices";
 const folder = path.resolve("artifacts/domain-" + Date.now());
 mkdirSync(folder, { recursive: true });
 const databaseUrl = testDatabaseUrl(
   `pastigare_test_domain_${Date.now()}_${process.pid}`,
 );
 process.env.DATABASE_URL = databaseUrl;
+process.env.MAIL_TRANSPORT = "smtp";
+// Never use real SMTP credentials loaded from the developer .env.
+for (const key of ["SMTP_HOST", "SMTP_FROM", "SMTP_USER", "SMTP_PASSWORD"])
+  process.env[key] = "";
 let d: typeof import("../src/lib/domain"),
   db: (typeof import("../src/lib/db"))["db"];
 const admin = {
@@ -176,6 +182,75 @@ test("20 pasti a 12 + 10 a 13 = 370 euro; 30 tagliandi stabili e permessi", asyn
     codes,
   );
 });
+test("solo primo: rinunce persistenti, prezzo pieno, cucina e tagliando", async () => {
+  const f = await fixture();
+  const input = draft(f.b);
+  input.participants[0].meals = input.participants[0].meals.slice(0, 1);
+  const day = f.b.event.days[0];
+  const first = day.categories.find((c) => c.name === "Primo")!;
+  input.participants[0].meals[0].choices = Object.fromEntries(
+    day.categories.map((c) => [
+      c.id,
+      c.id === first.id ? c.options[0].id : NO_CHOICE,
+    ]),
+  );
+  await d.saveDraft(f.actor, f.b.id, 0, input);
+  const saved = await d.getBooking(f.actor, f.b.id);
+  assert.equal(saved.total, day.price);
+  assert.equal(
+    saved.meals[0].choices.filter((c) => c.optionId === NO_CHOICE).length,
+    3,
+  );
+  // Reopening the editor reconstructs exactly the same choices.
+  assert.deepEqual(
+    Object.fromEntries(
+      saved.meals[0].choices.map((c) => [c.categoryId, c.optionId]),
+    ),
+    input.participants[0].meals[0].choices,
+  );
+  await d.submitBooking(f.actor, f.b.id, 1);
+  const { report } = await import("../src/lib/reports");
+  const r = await report(admin, f.event.id);
+  assert.equal(r.kitchen.length, 1);
+  assert.equal(r.quantities.length, 1);
+  assert.equal(r.quantities[0].option, first.options[0].name);
+  assert.equal(r.quantities[0].unpaid, 1);
+  await d.confirmPayment(admin, f.b.id, 2, day.price, day.date);
+  const paid = await d.paidBooking(f.actor, f.b.id);
+  assert.equal(paid.total, day.price);
+  assert.equal(paid.meals[0].tickets.length, 1);
+  const declined = paid.meals[0].choices.find(
+    (c) => c.categoryName === "Secondo",
+  )!;
+  assert.equal(mealChoiceLabel(declined), "Secondo: Nessuna scelta");
+  const { ticketPdf } = await import("../src/lib/pdf");
+  const { PDFDocument } = await import("pdf-lib");
+  const bytes = await ticketPdf(paid);
+  assert.equal((await PDFDocument.load(bytes)).getPageCount(), 1);
+  writeFileSync("artifacts/tagliando-solo-primo.pdf", bytes);
+  const paidReport = await report(admin, f.event.id);
+  assert.equal(paidReport.paid, 1);
+  assert.equal(paidReport.quantities[0].paid, 1);
+});
+
+test("tutte le portate rinunciate e categorie inesistenti non sono inviabili", async () => {
+  const f = await fixture();
+  const input = draft(f.b);
+  for (const meal of input.participants[0].meals)
+    for (const key of Object.keys(meal.choices)) meal.choices[key] = NO_CHOICE;
+  await d.saveDraft(f.actor, f.b.id, 0, input);
+  await assert.rejects(
+    () => d.submitBooking(f.actor, f.b.id, 1),
+    /almeno un piatto/,
+  );
+  assert.equal((await d.getBooking(f.actor, f.b.id)).status, "DRAFT");
+  input.participants[0].meals[0].choices["unknown-category"] = NO_CHOICE;
+  await assert.rejects(
+    () => d.saveDraft(f.actor, f.b.id, 1, input),
+    /Scelta del menu non valida/,
+  );
+});
+
 test("bozza incompleta, prezzi alterati ignorati, menu bloccato e versioni", async () => {
   const f = await fixture();
   const input = draft(f.b);
@@ -637,6 +712,8 @@ test("note, metodo, anagrafica, SMTP non configurato e ordine portate", async ()
   const submitted = await d.getBooking(f.actor, saved.id);
   await d.releaseTickets(admin, submitted.id, submitted.version, "CASH");
   const { sendBookingMail } = await import("../src/lib/mail");
+  process.env.SMTP_HOST = "";
+  process.env.SMTP_FROM = "";
   assert.match(await sendBookingMail(admin, saved.id), /Email non inviata/);
   const { report } = await import("../src/lib/reports");
   assert.deepEqual(
@@ -1165,7 +1242,6 @@ test("link password società: permessi, sostituzione, monouso, scadenza e access
 test("email accesso: contenuto, SMTP accettato, errori persistenti e segreti esclusi dai log", async () => {
   const settings = await import("../src/lib/settings");
   const mail = await import("../src/lib/mail");
-  const nodemailer = (await import("nodemailer")).default;
   const original = nodemailer.createTransport;
   const keys = [
     "SMTP_HOST",
@@ -1315,4 +1391,132 @@ test("logo evento: immagine valida, limiti, isolamento tra gestori e accesso soc
   assert.ok(await logo.getEventLogo(actor, event.id));
   await logo.saveEventLogo(admin, event.id, null, true);
   assert.equal(await logo.getEventLogo(actor, event.id), null);
+});
+
+test("iscrizione evento: token, duplicati, accessi esistenti e cancellazioni admin", async () => {
+  const r = await import("../src/lib/event-registration");
+  const s = await import("../src/lib/settings");
+  const manager = await db.user.create({
+    data: {
+      id: randomUUID(),
+      name: "Gestore iscrizioni",
+      email: randomUUID() + "@example.test",
+      role: "MANAGER",
+    },
+  });
+  const event = await db.event.create({
+    data: {
+      name: "Evento iscrizioni",
+      managerId: manager.id,
+      status: "PUBLISHED",
+      opensAt: new Date(),
+      closesAt: new Date(Date.now() + 86400000),
+      accountHolder: "",
+      iban: "",
+    },
+  });
+  const input = {
+    name: "Società autonoma",
+    contact: "Referente",
+    phone: "3331234567",
+    email: randomUUID() + "@example.test",
+    password: "Registration-2026!",
+  };
+  await assert.rejects(r.registerSocietyForEvent("invalid", input));
+  const user = await r.registerSocietyForEvent(event.registrationToken, input);
+  const society = await db.society.findUniqueOrThrow({
+    where: { id: user.societyId! },
+  });
+  assert.equal(society.managerId, manager.id);
+  assert.equal(society.profileCompleted, true);
+  assert.equal(society.phone, input.phone);
+  assert.equal(user.role, "SOCIETY");
+  await assert.rejects(
+    r.registerSocietyForEvent(event.registrationToken, input),
+    /già registrata/,
+  );
+  assert.equal(await db.society.count({ where: { email: input.email } }), 1);
+  await r.joinEvent(user, event.registrationToken);
+  assert.equal(
+    await db.eventSociety.count({ where: { eventId: event.id } }),
+    1,
+  );
+  await assert.rejects(r.joinEvent(manager, event.registrationToken));
+  await assert.rejects(s.deleteSociety(manager, society.id));
+  await assert.rejects(s.deleteEvent(manager, event.id));
+  await assert.rejects(s.deleteEvent(admin, event.id), /società associate/);
+  await s.associateSocieties(manager, { eventId: event.id, societyIds: [] });
+  assert.equal(
+    await db.eventSociety.count({ where: { eventId: event.id } }),
+    0,
+  );
+  await r.joinEvent(user, event.registrationToken);
+  await db.event.update({
+    where: { id: event.id },
+    data: { status: "CLOSED" },
+  });
+  await assert.rejects(r.joinEvent(user, event.registrationToken));
+  await assert.rejects(
+    r.registerSocietyForEvent(event.registrationToken, {
+      ...input,
+      email: randomUUID() + "@example.test",
+    }),
+  );
+  await db.event.update({
+    where: { id: event.id },
+    data: { status: "PUBLISHED", closesAt: new Date(Date.now() - 1000) },
+  });
+  await assert.rejects(r.joinEvent(user, event.registrationToken));
+  await db.event.update({
+    where: { id: event.id },
+    data: { closesAt: new Date(Date.now() + 86400000) },
+  });
+  await db.user.update({ where: { id: manager.id }, data: { active: false } });
+  await assert.rejects(r.joinEvent(user, event.registrationToken));
+  await db.user.update({ where: { id: manager.id }, data: { active: true } });
+  await s.setSocietyActive(admin, society.id, false);
+  await assert.rejects(r.joinEvent(user, event.registrationToken));
+  await s.deleteSociety(admin, society.id);
+  assert.equal(await db.user.findUnique({ where: { id: user.id } }), null);
+  assert.equal(await db.account.count({ where: { userId: user.id } }), 0);
+  await s.deleteEvent(admin, event.id);
+  assert.equal(await db.event.findUnique({ where: { id: event.id } }), null);
+  const historic = await fixture();
+  await db.eventSociety.deleteMany({ where: { eventId: historic.event.id } });
+  await assert.rejects(
+    s.deleteEvent(admin, historic.event.id),
+    /ordini storici/,
+  );
+  const data = draft(historic.b, 1);
+  await db.eventSociety.create({
+    data: { eventId: historic.event.id, societyId: historic.actor.societyId },
+  });
+  await d.saveDraft(historic.actor, historic.b.id, 0, data);
+  await d.submitBooking(historic.actor, historic.b.id, 1);
+  const submitted = await d.getBooking(historic.actor, historic.b.id);
+  await d.confirmPayment(
+    admin,
+    submitted.id,
+    submitted.version,
+    submitted.total,
+    "2026-10-08",
+  );
+  const tickets = await db.ticket.findMany({
+    where: { meal: { bookingId: submitted.id } },
+  });
+  assert.ok(tickets.length);
+  await s.deleteSociety(admin, historic.actor.societyId);
+  assert.equal(
+    await db.booking.findUnique({ where: { id: submitted.id } }),
+    null,
+  );
+  assert.equal(
+    await db.ticket.count({ where: { id: { in: tickets.map((t) => t.id) } } }),
+    0,
+  );
+  await s.deleteEvent(admin, historic.event.id);
+  assert.equal(
+    await db.eventDay.count({ where: { eventId: historic.event.id } }),
+    0,
+  );
 });

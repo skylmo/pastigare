@@ -5,11 +5,13 @@ export function PasswordField({
   name = "password",
   required = true,
   help = "Almeno 8 caratteri. Comunicala al referente.",
+  autoComplete = "new-password",
 }: {
   label?: string;
   name?: string;
   required?: boolean;
   help?: string;
+  autoComplete?: string;
 }) {
   const [visible, setVisible] = useState(false),
     id = useId();
@@ -25,7 +27,7 @@ export function PasswordField({
             required={required}
             minLength={8}
             maxLength={128}
-            autoComplete="new-password"
+            autoComplete={autoComplete}
             aria-describedby={id + "-help"}
           />
           <button

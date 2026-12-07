@@ -11,6 +11,12 @@ export default async function Login({
     <main className="auth">
       <Brand />
       <h1>Accedi a My Food</h1>
+      {p.registered && (
+        <p className="success">
+          Società iscritta all’evento. Accedi con email e password appena
+          scelte.
+        </p>
+      )}
       {p.activated && (
         <p className="success">Password impostata. Accedi con la tua email.</p>
       )}
@@ -38,7 +44,9 @@ export default async function Login({
       <p className="help">
         Se hai dimenticato la password, chiedi al gestore di reimpostarla.
       </p>
-      <p>Per ottenere un account, contatta il gestore.</p>
+      <p>
+        Per iscrivere la tua società, richiedi il link dell’evento al gestore.
+      </p>
     </main>
   );
 }
